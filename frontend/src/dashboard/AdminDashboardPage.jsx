@@ -1,0 +1,265 @@
+import { useCallback, useEffect, useState } from 'react';
+import {
+  Activity,
+  AlertOctagon,
+  Bell,
+  Briefcase,
+  ShieldCheck,
+  Users,
+} from 'lucide-react';
+import { adminApi } from '../services/api';
+import { useToast } from '../context/ToastContext';
+import { formatCurrency, formatDateTime } from '../utils/formatters';
+
+export default function AdminDashboardPage() {
+  const { addToast } = useToast();
+  const [tab, setTab] = useState('users'); // users | bookings | alerts | notifications | errors
+  const [stats, setStats] = useState(null);
+  const [users, setUsers] = useState([]);
+  const [bookings, setBookings] = useState([]);
+  const [alerts, setAlerts] = useState([]);
+  const [notifications, setNotifications] = useState([]);
+  const [errors, setErrors] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  const loadAdminData = useCallback(async () => {
+    setLoading(true);
+    try {
+      const [dash, u, b, a, n, e] = await Promise.all([
+        adminApi.getDashboard(),
+        adminApi.getUsers(),
+        adminApi.getBookings(),
+        adminApi.getAlerts(),
+        adminApi.getNotifications(),
+        adminApi.getErrors(),
+      ]);
+      setStats(dash.stats);
+      setUsers(u.users || []);
+      setBookings(b.bookings || []);
+      setAlerts(a.alerts || []);
+      setNotifications(n.notifications || []);
+      setErrors(e.errors || []);
+    } catch (err) {
+      addToast(err.response?.data?.error || 'Failed to load admin analytics.', 'error');
+    } finally {
+      setLoading(false);
+    }
+  }, [addToast]);
+
+  useEffect(() => {
+    loadAdminData();
+  }, [loadAdminData]);
+
+  const toggleUserActive = async (u) => {
+    try {
+      const res = await adminApi.updateUser(u.id, { is_active: !(u.is_active ?? true) });
+      setUsers((prev) => prev.map((item) => (item.id === u.id ? res.user : item)));
+      addToast(`User ${res.user.email} updated.`, 'success');
+    } catch (err) {
+      addToast(err.response?.data?.error || 'Could not update user.', 'error');
+    }
+  };
+
+  return (
+    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 space-y-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-blue-600">
+            <ShieldCheck className="h-4 w-4" /> Admin Operations
+          </span>
+          <h1 className="font-display text-2xl font-extrabold text-navy-900 dark:text-white sm:text-3xl">
+            Platform Control Center
+          </h1>
+        </div>
+        <button type="button" onClick={loadAdminData} className="btn-secondary">
+          Refresh Stats
+        </button>
+      </div>
+
+      {/* KPI Cards */}
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
+        {[
+          { label: 'Users', value: stats?.total_users ?? 0, icon: Users },
+          { label: 'Bookings', value: stats?.total_bookings ?? 0, icon: Briefcase },
+          { label: 'Active Alerts', value: stats?.active_alerts ?? 0, icon: Bell },
+          { label: 'Notifications', value: stats?.total_notifications ?? 0, icon: Activity },
+          { label: 'API Errors', value: stats?.api_errors ?? 0, icon: AlertOctagon },
+        ].map((item) => (
+          <div
+            key={item.label}
+            className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-navy-800 dark:bg-navy-900"
+          >
+            <div className="flex items-center justify-between text-slate-400">
+              <span className="text-xs font-semibold uppercase">{item.label}</span>
+              <item.icon className="h-4 w-4 text-blue-600" />
+            </div>
+            <p className="mt-2 font-display text-2xl font-extrabold text-navy-900 dark:text-white">
+              {loading ? '—' : item.value}
+            </p>
+          </div>
+        ))}
+      </div>
+
+      {/* Tab Switcher */}
+      <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-3 dark:border-navy-800">
+        {[
+          { key: 'users', label: `Users (${users.length})` },
+          { key: 'bookings', label: `Bookings (${bookings.length})` },
+          { key: 'alerts', label: `Price Alerts (${alerts.length})` },
+          { key: 'notifications', label: `Notifications (${notifications.length})` },
+          { key: 'errors', label: `API Errors (${errors.length})` },
+        ].map((t) => (
+          <button
+            key={t.key}
+            type="button"
+            onClick={() => setTab(t.key)}
+            className={`rounded-xl px-4 py-2 text-xs font-semibold transition-all ${
+              tab === t.key
+                ? 'bg-blue-600 text-white shadow-sm'
+                : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-navy-800 dark:text-slate-300'
+            }`}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      {/* Tab Content */}
+      <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-navy-800 dark:bg-navy-900">
+        {tab === 'users' && (
+          <table className="w-full text-left text-sm">
+            <thead>
+              <tr className="border-b border-slate-100 text-xs uppercase text-slate-400 dark:border-navy-800">
+                <th className="py-3 px-3">Name</th>
+                <th className="py-3 px-3">Email</th>
+                <th className="py-3 px-3">Role</th>
+                <th className="py-3 px-3">Status</th>
+                <th className="py-3 px-3 text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 dark:divide-navy-800">
+              {users.map((u) => (
+                <tr key={u.id}>
+                  <td className="py-3 px-3 font-semibold">{u.name}</td>
+                  <td className="py-3 px-3 text-slate-500">{u.email}</td>
+                  <td className="py-3 px-3 uppercase text-xs font-bold text-blue-600">{u.role}</td>
+                  <td className="py-3 px-3">
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
+                        u.is_active !== false
+                          ? 'bg-emerald-100 text-emerald-700'
+                          : 'bg-rose-100 text-rose-700'
+                      }`}
+                    >
+                      {u.is_active !== false ? 'Active' : 'Suspended'}
+                    </span>
+                  </td>
+                  <td className="py-3 px-3 text-right">
+                    <button
+                      type="button"
+                      onClick={() => toggleUserActive(u)}
+                      className="btn-secondary py-1 px-3 text-xs"
+                    >
+                      {u.is_active !== false ? 'Suspend' : 'Activate'}
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+
+        {tab === 'bookings' && (
+          <table className="w-full text-left text-sm">
+            <thead>
+              <tr className="border-b border-slate-100 text-xs uppercase text-slate-400 dark:border-navy-800">
+                <th className="py-3 px-3">Reference</th>
+                <th className="py-3 px-3">Route</th>
+                <th className="py-3 px-3">Amount</th>
+                <th className="py-3 px-3">Status</th>
+                <th className="py-3 px-3">Created</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 dark:divide-navy-800">
+              {bookings.map((b) => (
+                <tr key={b.id}>
+                  <td className="py-3 px-3 font-mono text-xs font-bold text-blue-600">
+                    {b.booking_reference}
+                  </td>
+                  <td className="py-3 px-3 font-semibold">
+                    {b.flight_details?.origin} &rarr; {b.flight_details?.destination}
+                  </td>
+                  <td className="py-3 px-3">{formatCurrency(b.total_amount, b.currency)}</td>
+                  <td className="py-3 px-3 uppercase text-xs font-bold">{b.booking_status}</td>
+                  <td className="py-3 px-3 text-xs text-slate-400">{formatDateTime(b.created_at)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+
+        {tab === 'alerts' && (
+          <table className="w-full text-left text-sm">
+            <thead>
+              <tr className="border-b border-slate-100 text-xs uppercase text-slate-400 dark:border-navy-800">
+                <th className="py-3 px-3">Route</th>
+                <th className="py-3 px-3">Depart Date</th>
+                <th className="py-3 px-3">Current</th>
+                <th className="py-3 px-3">Target</th>
+                <th className="py-3 px-3">Status</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 dark:divide-navy-800">
+              {alerts.map((a) => (
+                <tr key={a.id}>
+                  <td className="py-3 px-3 font-bold">
+                    {a.origin} &rarr; {a.destination}
+                  </td>
+                  <td className="py-3 px-3">{a.departure_date}</td>
+                  <td className="py-3 px-3">{formatCurrency(a.current_price, a.currency)}</td>
+                  <td className="py-3 px-3 text-emerald-600 font-semibold">
+                    {formatCurrency(a.target_price, a.currency)}
+                  </td>
+                  <td className="py-3 px-3 uppercase text-xs font-bold">{a.alert_status}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+
+        {tab === 'notifications' && (
+          <div className="divide-y divide-slate-100 dark:divide-navy-800">
+            {notifications.map((n) => (
+              <div key={n.id} className="py-3 px-2 flex justify-between gap-4">
+                <div>
+                  <span className="text-xs font-bold text-blue-600">{n.notification_type}</span>
+                  <p className="text-sm">{n.message}</p>
+                </div>
+                <span className="text-xs text-slate-400 shrink-0">
+                  {n.delivery_channel} ({n.delivery_status})
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {tab === 'errors' && (
+          <div className="divide-y divide-slate-100 dark:divide-navy-800">
+            {errors.length === 0 ? (
+              <p className="py-6 text-center text-sm text-slate-500">No API errors recorded.</p>
+            ) : (
+              errors.map((err, idx) => (
+                <div key={err.id || idx} className="py-3 px-2">
+                  <p className="text-xs font-bold text-rose-600">
+                    {err.service} &middot; {formatDateTime(err.created_at)}
+                  </p>
+                  <p className="text-sm text-slate-700 dark:text-slate-300">{err.message}</p>
+                </div>
+              ))
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

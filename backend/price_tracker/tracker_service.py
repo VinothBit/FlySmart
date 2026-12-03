@@ -1,0 +1,142 @@
+import logging
+from bson import ObjectId
+from config.database import get_db
+from config.settings import Config
+from integrations.duffel_client import duffel_client
+from models.schemas import log_api_error, serialize_doc, utc_now
+from notifications.dispatcher import dispatch_alert_notifications
+
+logger = logging.getLogger(__name__)
+
+
+def _determine_notification_type(previous_price, new_price, target_price):
+    if new_price <= target_price:
+        return 'TARGET_REACHED'
+
+    if previous_price is None or previous_price <= 0:
+        return None
+
+    pct_change = ((new_price - previous_price) / previous_price) * 100.0
+    threshold = Config.SIGNIFICANT_CHANGE_PERCENT
+
+    if pct_change <= -threshold:
+        return 'PRICE_DROP'
+    if pct_change >= threshold:
+        return 'PRICE_INCREASE'
+    return None
+
+
+def _is_duplicate_notification(alert, notification_type, new_price):
+    last_type = alert.get('last_notified_type')
+    last_price = alert.get('last_notified_price')
+    if last_type == notification_type and last_price is not None:
+        if abs(float(last_price) - float(new_price)) < 1.0:
+            return True
+    return False
+
+
+def check_single_alert(alert, observed_price_override=None, db=None):
+    """Fetch updated fare for an alert, store price history, and trigger notifications if conditions match."""
+    db = db or get_db()
+    alert_id = alert['_id']
+    now = utc_now()
+
+    if observed_price_override is not None:
+        new_price = float(observed_price_override)
+        currency = alert.get('currency', 'INR')
+    else:
+        try:
+            search_res = duffel_client.search_offers(
+                origin=alert['origin'],
+                destination=alert['destination'],
+                departure_date=alert['departure_date'],
+                passengers=1,
+                cabin_class='economy',
+                price_jitter=not duffel_client.is_live_configured,
+            )
+            offers = search_res.get('offers', [])
+            if not offers:
+                return {'checked': False, 'reason': 'no_offers'}
+            cheapest = min(offers, key=lambda o: float(o['price']))
+            new_price = float(cheapest['price'])
+            currency = cheapest.get('currency', alert.get('currency', 'INR'))
+        except Exception as exc:
+            logger.error('Price check failed for alert %s: %s', alert_id, exc)
+            log_api_error(db, 'price_tracker', str(exc), {'alert_id': str(alert_id)})
+            return {'checked': False, 'error': str(exc)}
+
+    previous_price = alert.get('current_price')
+    target_price = float(alert['target_price'])
+
+    # Store timestamped price observation
+    db.price_history.insert_one({
+        'alert_id': str(alert_id),
+        'observed_price': new_price,
+        'currency': currency,
+        'recorded_at': now,
+    })
+
+    notification_type = _determine_notification_type(
+        float(previous_price) if previous_price is not None else None,
+        new_price,
+        target_price,
+    )
+
+    notification_sent = False
+    notification_message = None
+
+    if notification_type and alert.get('notification_enabled', True):
+        if not _is_duplicate_notification(alert, notification_type, new_price):
+            try:
+                user = db.users.find_one({'_id': ObjectId(alert['user_id'])})
+            except Exception:
+                user = None
+
+            if user:
+                dispatch_res = dispatch_alert_notifications(
+                    db=db,
+                    user=user,
+                    alert=alert,
+                    notification_type=notification_type,
+                    previous_price=previous_price,
+                    current_price=new_price,
+                )
+                notification_sent = True
+                notification_message = dispatch_res['message']
+
+    update_fields = {
+        'previous_price': previous_price,
+        'current_price': new_price,
+        'currency': currency,
+        'last_checked_at': now,
+    }
+    if notification_sent:
+        update_fields['last_notified_price'] = new_price
+        update_fields['last_notified_type'] = notification_type
+
+    db.price_alerts.update_one({'_id': alert_id}, {'$set': update_fields})
+    updated_alert = db.price_alerts.find_one({'_id': alert_id})
+
+    return {
+        'checked': True,
+        'observed_price': new_price,
+        'previous_price': previous_price,
+        'notification_type': notification_type,
+        'notification_sent': notification_sent,
+        'notification_message': notification_message,
+        'alert': serialize_doc(updated_alert),
+    }
+
+
+def run_price_check_cycle(db=None):
+    """Scheduled cycle checking all active alerts with rate-limit-friendly error isolation."""
+    db = db or get_db()
+    active_alerts = list(
+        db.price_alerts.find({'alert_status': 'active', 'notification_enabled': True})
+    )
+    results = []
+    for alert in active_alerts:
+        res = check_single_alert(alert, db=db)
+        results.append(res)
+    logger.info('Price check cycle complete: %d alerts processed.', len(results))
+    return results
