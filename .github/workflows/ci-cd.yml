@@ -43,10 +43,9 @@ jobs:
   deploy-ec2:
     needs: [backend-tests, frontend-tests]
     runs-on: ubuntu-latest
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push' && vars.ENABLE_EC2_DEPLOY == 'true'
     steps:
       - name: Deploy via SSH to AWS EC2
-        if: ${{ secrets.EC2_HOST != '' }}
         uses: appleboy/ssh-action@v1.2.0
         with:
           host: ${{ secrets.EC2_HOST }}
