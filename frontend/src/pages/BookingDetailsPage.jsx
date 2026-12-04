@@ -72,15 +72,23 @@ export default function BookingDetailsPage() {
               Booking Reference
             </p>
             <h1 className="font-display text-2xl font-extrabold text-blue-600 dark:text-blue-400">
-              {booking.booking_reference}
+              {booking.booking_reference || 'Not Issued'}
             </h1>
           </div>
           <div className="text-right">
-            <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-bold uppercase text-blue-700 dark:bg-blue-950 dark:text-blue-300">
+            <span
+              className={`rounded-full px-3 py-1 text-xs font-bold uppercase ${
+                booking.booking_status === 'confirmed'
+                  ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
+                  : booking.booking_status === 'failed'
+                    ? 'bg-rose-50 text-rose-700 dark:bg-rose-950 dark:text-rose-300'
+                    : 'bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300'
+              }`}
+            >
               {booking.booking_status}
             </span>
             <p className="mt-1 text-xs text-slate-400">
-              Provider Order: {booking.provider_order_id}
+              Provider Order: {booking.provider_order_id || 'None'}
             </p>
           </div>
         </div>

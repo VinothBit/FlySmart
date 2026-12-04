@@ -234,6 +234,7 @@ class DuffelClient:
             'currency': final_currency,
             'provider_price': provider_total,
             'provider_currency': provider_currency,
+            'provider_passenger_ids': [p.get('id') for p in (raw.get('passengers') or []) if p.get('id')],
             'fare_breakdown': {
                 'base_amount': float(display_base),
                 'tax_amount': float(display_tax),
@@ -408,24 +409,51 @@ class DuffelClient:
 
         return {'valid': True, 'offer': cached_offer, 'price_changed': False}
 
-    def create_order(self, offer_id, passengers, total_amount, currency='INR'):
+    def create_order(self, offer_id, passengers, total_amount, currency='INR', provider_passenger_ids=None):
         if self.is_live_configured and not str(offer_id).startswith('mock_off_'):
+            passenger_ids = list(provider_passenger_ids or [])
+            pay_amount = float(total_amount)
+            pay_currency = currency
+
+            if len(passenger_ids) < len(passengers):
+                offer_resp = requests.get(
+                    f'{self.base_url}/air/offers/{offer_id}',
+                    headers=self._headers(),
+                    timeout=15,
+                )
+                if offer_resp.status_code < 400:
+                    offer_data = offer_resp.json().get('data', {})
+                    passenger_ids = [p.get('id') for p in (offer_data.get('passengers') or []) if p.get('id')]
+                    if offer_data.get('total_amount'):
+                        pay_amount = float(offer_data['total_amount'])
+                    if offer_data.get('total_currency'):
+                        pay_currency = offer_data['total_currency']
+
             duffel_passengers = []
-            for p in passengers:
-                duffel_passengers.append({
+            for idx, p in enumerate(passengers):
+                raw_phone = re.sub(r'[\s\-()]', '', str(p.get('phone_number') or '+919876543210'))
+                if not raw_phone.startswith('+'):
+                    raw_phone = f'+91{raw_phone}' if len(raw_phone) == 10 else f'+{raw_phone}'
+                passenger_entry = {
+                    'type': 'adult',
                     'title': p.get('title', 'mr'),
                     'given_name': p.get('given_name', 'Traveler'),
                     'family_name': p.get('family_name', 'User'),
                     'born_on': p.get('born_on', '1995-01-01'),
                     'gender': p.get('gender', 'm'),
                     'email': p.get('email'),
-                    'phone_number': p.get('phone_number', '+919876543210'),
-                })
+                    'phone_number': raw_phone,
+                }
+                if idx < len(passenger_ids) and passenger_ids[idx]:
+                    passenger_entry['id'] = passenger_ids[idx]
+                duffel_passengers.append(passenger_entry)
+
             payload = {
                 'data': {
+                    'type': 'instant',
                     'selected_offers': [offer_id],
                     'passengers': duffel_passengers,
-                    'payments': [{'type': 'balance', 'currency': currency, 'amount': f'{float(total_amount):.2f}'}],
+                    'payments': [{'type': 'balance', 'currency': pay_currency, 'amount': f'{pay_amount:.2f}'}],
                 }
             }
             resp = requests.post(

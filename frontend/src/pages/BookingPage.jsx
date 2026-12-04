@@ -26,6 +26,7 @@ export default function BookingPage() {
     phone_number: user?.phone || '+919876543210',
   });
 
+  const [paymentMethod, setPaymentMethod] = useState('upi');
   const [submitting, setSubmitting] = useState(false);
   const [confirmedBooking, setConfirmedBooking] = useState(null);
 
@@ -319,12 +320,41 @@ export default function BookingPage() {
             </div>
           </div>
 
-          <div className="rounded-xl border border-blue-100 bg-blue-50/70 p-4 text-xs text-blue-900 dark:border-blue-900 dark:bg-blue-950/40 dark:text-blue-200">
-            <p className="flex items-center gap-1.5 font-semibold">
-              <ShieldCheck className="h-4 w-4 text-blue-600" /> Secure Payment via Razorpay
-            </p>
-            <p className="mt-1">
-              Your offer is revalidated immediately before payment, and a ticket is marked confirmed only once the flight provider returns an order confirmation.
+          <div className="space-y-3 rounded-xl border border-blue-100 bg-blue-50/70 p-4 dark:border-blue-900 dark:bg-blue-950/40">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="flex items-center gap-1.5 text-xs font-semibold text-blue-900 dark:text-blue-200">
+                <ShieldCheck className="h-4 w-4 text-blue-600" /> Payment Method
+              </p>
+              <span className="rounded-full bg-blue-100 px-2.5 py-0.5 text-[10px] font-bold uppercase text-blue-700 dark:bg-blue-900 dark:text-blue-200">
+                Razorpay / Sandbox Ready
+              </span>
+            </div>
+
+            <div className="grid grid-cols-3 gap-2">
+              {[
+                { key: 'upi', label: 'UPI / QR' },
+                { key: 'card', label: 'Card' },
+                { key: 'netbanking', label: 'NetBanking' },
+              ].map((m) => (
+                <button
+                  key={m.key}
+                  type="button"
+                  onClick={() => setPaymentMethod(m.key)}
+                  className={`rounded-xl border px-3 py-2 text-xs font-semibold transition-all ${
+                    paymentMethod === m.key
+                      ? 'border-blue-600 bg-blue-600 text-white shadow-sm'
+                      : 'border-slate-200 bg-white text-slate-700 hover:border-blue-300 dark:border-navy-700 dark:bg-navy-800 dark:text-slate-200'
+                  }`}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </div>
+
+            <p className="text-xs text-blue-900/80 dark:text-blue-200/80">
+              {import.meta.env.VITE_RAZORPAY_KEY_ID
+                ? 'Razorpay Checkout will open to authorize your payment.'
+                : 'Test Sandbox Mode: Uses Razorpay mock verification when live Razorpay keys are not configured. Offer is revalidated before provider confirmation.'}
             </p>
           </div>
 

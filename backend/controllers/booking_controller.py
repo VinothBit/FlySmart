@@ -49,6 +49,7 @@ def create_booking():
         passengers=passengers,
         total_amount=provider_amount,
         currency=provider_currency,
+        provider_passenger_ids=active_offer.get('provider_passenger_ids'),
     )
 
     if not provider_res.get('confirmed'):
