@@ -49,8 +49,19 @@ export default function LandingPage() {
               for Flights.
             </h1>
             <p className="mt-4 text-base text-slate-300 sm:text-lg">
-              Compare verified airlines via Duffel, monitor ticket price drops 24/7, and receive instant Telegram &amp; email alerts the moment your target fare hits.
+              Compare live airline fares via Duffel, monitor ticket price drops 24/7, and receive instant Email &amp; Telegram alerts the moment your target fare hits.
             </p>
+            <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+              <Link to="/dashboard" className="btn-primary px-6 py-3">
+                <BellRing className="h-4 w-4" /> Set Price Alert
+              </Link>
+              <Link
+                to="/search"
+                className="inline-flex items-center gap-2 rounded-xl border border-white/25 bg-white/10 px-6 py-3 text-sm font-semibold text-white hover:bg-white/20 transition-all"
+              >
+                Search &amp; Compare Fares <ArrowRight className="h-4 w-4" />
+              </Link>
+            </div>
           </div>
 
           <div className="mt-10 text-slate-900 dark:text-slate-100">
