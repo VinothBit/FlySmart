@@ -16,15 +16,15 @@ export default function Footer() {
               </span>
             </Link>
             <p className="text-sm text-slate-500 dark:text-slate-400">
-              Intelligent flight search, fare comparison, and real-time price drop monitoring via Telegram, Email, and Web.
+              Intelligent flight fare monitoring, price history analytics, and real-time drop alerts via Email, Telegram, and Web.
             </p>
           </div>
 
           <div>
             <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-400">Platform</h4>
             <ul className="mt-3 space-y-2 text-sm text-slate-600 dark:text-slate-300">
-              <li><Link to="/search" className="hover:text-blue-600">Search Flights</Link></li>
-              <li><Link to="/dashboard" className="hover:text-blue-600">Price Alerts</Link></li>
+              <li><Link to="/" className="hover:text-blue-600">Set Price Alert</Link></li>
+              <li><Link to="/dashboard" className="hover:text-blue-600">Price Alert Dashboard</Link></li>
               <li><Link to="/profile" className="hover:text-blue-600">Notification Settings</Link></li>
             </ul>
           </div>

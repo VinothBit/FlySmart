@@ -42,12 +42,6 @@ export const authApi = {
   updateProfile: (payload) => api.put('/auth/profile', payload).then((r) => r.data),
 };
 
-export const flightsApi = {
-  search: (payload) => api.post('/flights/search', payload).then((r) => r.data),
-  getDetails: (offerId) => api.get(`/flights/details/${encodeURIComponent(offerId)}`).then((r) => r.data),
-  revalidate: (payload) => api.post('/flights/revalidate', payload).then((r) => r.data),
-};
-
 export const alertsApi = {
   create: (payload) => api.post('/alerts', payload).then((r) => r.data),
   list: () => api.get('/alerts').then((r) => r.data),

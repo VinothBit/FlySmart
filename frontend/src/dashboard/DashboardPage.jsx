@@ -18,7 +18,7 @@ import { useToast } from '../context/ToastContext';
 import { formatCurrency, formatDateTime } from '../utils/formatters';
 import PriceHistoryChart from '../components/PriceHistoryChart';
 import PriceAlertModal from '../components/PriceAlertModal';
-import FlightSearchForm from '../components/FlightSearchForm';
+import QuickPriceAlertForm from '../components/QuickPriceAlertForm';
 
 export default function DashboardPage() {
   const { user } = useAuth();
@@ -208,12 +208,12 @@ export default function DashboardPage() {
         ))}
       </div>
 
-      {/* Quick Search */}
+      {/* Quick Create Price Alert */}
       <div>
         <h2 className="mb-3 font-display text-lg font-bold text-navy-900 dark:text-white">
-          Quick Flight Search
+          Set a New Price Alert
         </h2>
-        <FlightSearchForm compact />
+        <QuickPriceAlertForm onCreated={() => loadDashboard()} />
       </div>
 
       {/* Alerts & Price History Chart */}
@@ -355,12 +355,15 @@ export default function DashboardPage() {
               </p>
             </div>
             {selectedAlert && (
-              <Link
-                to={`/search?origin=${selectedAlert.origin}&destination=${selectedAlert.destination}&departure_date=${selectedAlert.departure_date}`}
+              <button
+                type="button"
+                onClick={() => handleCheckNow(selectedAlert)}
+                disabled={checkingId === selectedAlert.id}
                 className="btn-secondary py-1.5 text-xs"
               >
-                Search Current Fares
-              </Link>
+                <RefreshCw className={`h-3.5 w-3.5 ${checkingId === selectedAlert.id ? 'animate-spin' : ''}`} />
+                Check Live Price
+              </button>
             )}
           </div>
 

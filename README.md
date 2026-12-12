@@ -1,15 +1,14 @@
-# FlySmart — Flight Fare Search & Intelligent Price Alert Platform
+# FlySmart — Flight Fare Price Alert & Notification Platform
 
-FlySmart is a full-stack flight search, fare comparison, and automated price-alert notification platform built with **React + Vite + Tailwind CSS** on the frontend and **Python Flask + MongoDB + APScheduler / Celery** on the backend.
+FlySmart is a full-stack automated flight price-alert and notification platform built with **React + Vite + Tailwind CSS** on the frontend and **Python Flask + MongoDB + APScheduler / Celery** on the backend.
 
 ---
 
 ## Core Capabilities
 
-- **Flight Search & Comparison**: Search one-way or round-trip flights by IATA airport codes, dates, passengers, and cabin class; sort by cheapest/fastest/earliest and filter by stops, airlines, and price range. Supports live **Duffel API v2** when `DUFFEL_API_TOKEN` is set, with a clearly labeled **Mock Development Mode** fallback.
-- **Flight Details & Offer Validation**: View segment-by-segment itineraries, baggage allowances, fare breakdowns, and refund policies, and revalidate offer availability via Duffel.
-- **Intelligent Price Alert Engine**: Track any route with a target fare. An **APScheduler** background job (plus optional **Celery + Redis** worker) periodically checks fares, stores timestamped `price_history` observations, detects `PRICE_DROP`, `TARGET_REACHED`, and `PRICE_INCREASE` events, and prevents duplicate notifications.
-- **Multi-Channel Notifications**: Dispatches alerts via **Telegram Bot API**, **SMTP Email**, and **In-App Notifications** with per-user preferences and read/unread tracking.
+- **Instant Price Alert Setup**: Set target fares for any origin/destination route and departure date; FlySmart automatically fetches the current live fare via **Duffel API v2** (with mock fallback when `DUFFEL_API_TOKEN` is unset).
+- **Intelligent Price Tracking Engine**: An **APScheduler** background job (plus optional **Celery + Redis** worker) periodically checks fares, stores timestamped `price_history` observations, detects `PRICE_DROP`, `TARGET_REACHED`, and `PRICE_INCREASE` events, and prevents duplicate notifications.
+- **Multi-Channel Notifications**: Dispatches alerts via **SMTP Email**, **Telegram Bot API**, and **In-App Notifications** with per-user preferences and read/unread tracking.
 - **User & Admin Dashboards**: Interactive Recharts price history charts, alert CRUD, and an RBAC-protected Admin Control Center for users, active alerts, notifications, and API error logs.
 
 ---
@@ -20,8 +19,8 @@ FlySmart is a full-stack flight search, fare comparison, and automated price-ale
 FlySmart/ (workspace root)
 ├── frontend/
 │   ├── src/
-│   │   ├── components/       # Navbar, Footer, FlightSearchForm, FlightCard, PriceHistoryChart, PriceAlertModal
-│   │   ├── pages/            # Landing, SearchResults, FlightDetails, Auth, Profile
+│   │   ├── components/       # Navbar, Footer, AirportAutocomplete, QuickPriceAlertForm, PriceHistoryChart, PriceAlertModal
+│   │   ├── pages/            # Landing, Auth, Profile
 │   │   ├── dashboard/        # User DashboardPage & AdminDashboardPage
 │   │   ├── layouts/          # MainLayout
 │   │   ├── services/         # Axios API client & endpoint wrappers
@@ -37,7 +36,7 @@ FlySmart/ (workspace root)
 │   ├── integrations/         # Duffel API v2 client
 │   ├── price_tracker/        # Tracker service, APScheduler job, Celery tasks
 │   ├── notifications/        # Telegram Bot API, SMTP Email, alert dispatcher
-│   ├── controllers/          # Auth, Flight, Alert, Notification, Admin
+│   ├── controllers/          # Auth, Alert, Notification, Admin
 │   ├── routes/               # Flask Blueprints
 │   ├── services/             # Password hashing & optional admin seed helper
 │   ├── tests/                # Pytest test suite

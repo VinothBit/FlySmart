@@ -11,9 +11,10 @@ export default function PriceAlertModal({ isOpen, onClose, flight, initialAlert 
   const { addToast } = useToast();
   const navigate = useNavigate();
 
-  const defaultCurrent = initialAlert?.current_price ?? flight?.price ?? 6500;
+  const defaultCurrent = initialAlert?.current_price ?? flight?.price ?? null;
   const defaultTarget =
-    initialAlert?.target_price ?? Math.max(1000, Math.round(Number(defaultCurrent) * 0.85));
+    initialAlert?.target_price ??
+    (defaultCurrent ? Math.max(100, Math.round(Number(defaultCurrent) * 0.85)) : 5500);
 
   const [origin, setOrigin] = useState(initialAlert?.origin || flight?.origin || 'MAA');
   const [destination, setDestination] = useState(
@@ -31,9 +32,10 @@ export default function PriceAlertModal({ isOpen, onClose, flight, initialAlert 
 
   useEffect(() => {
     if (!isOpen) return;
-    const nextCurrent = initialAlert?.current_price ?? flight?.price ?? 6500;
+    const nextCurrent = initialAlert?.current_price ?? flight?.price ?? null;
     const nextTarget =
-      initialAlert?.target_price ?? Math.max(100, Math.round(Number(nextCurrent) * 0.85));
+      initialAlert?.target_price ??
+      (nextCurrent ? Math.max(100, Math.round(Number(nextCurrent) * 0.85)) : 5500);
     setOrigin(initialAlert?.origin || flight?.origin || 'MAA');
     setDestination(initialAlert?.destination || flight?.destination || 'DEL');
     setDepartureDate(
@@ -67,16 +69,19 @@ export default function PriceAlertModal({ isOpen, onClose, flight, initialAlert 
         });
         addToast('Price alert updated successfully.', 'success');
       } else {
-        result = await alertsApi.create({
+        const payload = {
           origin: origin.toUpperCase(),
           destination: destination.toUpperCase(),
           departure_date: departureDate,
           provider_offer_reference: flight?.provider_offer_id || null,
           target_price: Number(targetPrice),
-          current_price: Number(defaultCurrent),
           currency,
           notification_enabled: notificationEnabled,
-        });
+        };
+        if (flight?.price !== undefined && flight?.price !== null) {
+          payload.current_price = Number(flight.price);
+        }
+        result = await alertsApi.create(payload);
         addToast('Price alert created! We will notify you on fare changes.', 'success');
       }
       onSaved?.(result.alert);
@@ -171,12 +176,18 @@ export default function PriceAlertModal({ isOpen, onClose, flight, initialAlert 
           </div>
 
           <div className="rounded-xl bg-blue-50/70 p-3.5 dark:bg-navy-800/70">
-            <div className="flex items-center justify-between text-xs text-slate-600 dark:text-slate-300">
-              <span>Current observed price</span>
-              <span className="font-bold text-slate-900 dark:text-white">
-                {formatCurrency(defaultCurrent, currency)}
-              </span>
-            </div>
+            {defaultCurrent !== null ? (
+              <div className="flex items-center justify-between text-xs text-slate-600 dark:text-slate-300">
+                <span>Current observed price</span>
+                <span className="font-bold text-slate-900 dark:text-white">
+                  {formatCurrency(defaultCurrent, currency)}
+                </span>
+              </div>
+            ) : (
+              <p className="text-xs text-slate-600 dark:text-slate-300">
+                Current live fare will be fetched automatically when the alert is created.
+              </p>
+            )}
           </div>
 
           <div>

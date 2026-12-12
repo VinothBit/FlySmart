@@ -5,8 +5,8 @@ import { ThemeProvider } from '../context/ThemeContext';
 import { ToastProvider } from '../context/ToastContext';
 import { AuthProvider } from '../context/AuthContext';
 import LandingPage from '../pages/LandingPage';
-import FlightSearchForm from '../components/FlightSearchForm';
-import FlightCard from '../components/FlightCard';
+import QuickPriceAlertForm from '../components/QuickPriceAlertForm';
+import PriceAlertModal from '../components/PriceAlertModal';
 
 function renderWithProviders(ui) {
   return render(
@@ -21,43 +21,30 @@ function renderWithProviders(ui) {
 }
 
 describe('FlySmart Frontend Components', () => {
-  it('renders LandingPage hero and price tracking spotlight', () => {
+  it('renders LandingPage hero and price alert engine spotlight', () => {
     renderWithProviders(<LandingPage />);
     expect(screen.getByText(/Never Overpay/i)).toBeInTheDocument();
     expect(screen.getByText(/Intelligent Price Alert Engine/i)).toBeInTheDocument();
-    expect(screen.getByText(/Trending Flight Deals/i)).toBeInTheDocument();
+    expect(screen.getByText(/Recently Detected Price Drops/i)).toBeInTheDocument();
   });
 
-  it('validates same origin and destination in FlightSearchForm', () => {
-    renderWithProviders(<FlightSearchForm initialValues={{ origin: 'MAA', destination: 'MAA' }} />);
-    const submitBtn = screen.getByRole('button', { name: /Search Flights/i });
+  it('validates same origin and destination in QuickPriceAlertForm', () => {
+    renderWithProviders(<QuickPriceAlertForm />);
+    const fromInput = screen.getByLabelText(/From/i);
+    const toInput = screen.getByLabelText(/To/i);
+    fireEvent.change(fromInput, { target: { value: 'MAA' } });
+    fireEvent.change(toInput, { target: { value: 'MAA' } });
+
+    const submitBtn = screen.getByRole('button', { name: /Create Price Alert/i });
     fireEvent.click(submitBtn);
     expect(
       screen.getByText(/Origin and destination airports cannot be the same/i)
     ).toBeInTheDocument();
   });
 
-  it('renders FlightCard details and Track Price action', () => {
-    const mockFlight = {
-      provider_offer_id: 'mock_off_1',
-      airline: 'IndiGo',
-      airline_code: '6E',
-      flight_number: '6E-312',
-      origin: 'MAA',
-      destination: 'DEL',
-      departure_time: '2027-01-15T08:30:00Z',
-      arrival_time: '2027-01-15T11:15:00Z',
-      duration_minutes: 165,
-      stops: 0,
-      cabin_class: 'economy',
-      price: 4900,
-      currency: 'INR',
-      is_mock: true,
-    };
-
-    renderWithProviders(<FlightCard flight={mockFlight} onTrackPrice={() => {}} />);
-    expect(screen.getByText('IndiGo')).toBeInTheDocument();
-    expect(screen.getByText('Non-stop')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Track Price/i })).toBeInTheDocument();
+  it('renders PriceAlertModal with target price input', () => {
+    renderWithProviders(<PriceAlertModal isOpen onClose={() => {}} />);
+    expect(screen.getByText(/Track Flight Price/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Create Price Alert/i })).toBeInTheDocument();
   });
 });

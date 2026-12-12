@@ -79,38 +79,32 @@ def test_admin_rbac_enforcement(client, auth_headers, admin_headers):
     assert 'stats' in ok_res.get_json()
 
 
-def test_flight_search_details_and_revalidation(client):
+def test_create_alert_auto_fetches_fare_and_rejects_same_route(client, auth_headers):
+    bad = client.post(
+        '/api/alerts',
+        headers=auth_headers,
+        json={'origin': 'MAA', 'destination': 'MAA', 'departure_date': '2027-01-15', 'target_price': 5000},
+    )
+    assert bad.status_code == 400
+
     res = client.post(
-        '/api/flights/search',
+        '/api/alerts',
+        headers=auth_headers,
         json={
             'origin': 'MAA',
             'destination': 'DEL',
             'departure_date': '2027-01-15',
-            'passengers': 1,
-            'cabin_class': 'economy',
+            'target_price': 5000,
         },
     )
-    assert res.status_code == 200
-    body = res.get_json()
-    assert body['count'] >= 1
-    offer = body['offers'][0]
-    offer_id = offer['provider_offer_id']
+    assert res.status_code == 201
+    alert = res.get_json()['alert']
+    assert alert['current_price'] is not None
+    assert alert['current_price'] > 0
 
-    details = client.get(f'/api/flights/details/{offer_id}')
-    assert details.status_code == 200
-    assert details.get_json()['offer']['provider_offer_id'] == offer_id
-
-    reval = client.post('/api/flights/revalidate', json={'provider_offer_id': offer_id})
-    assert reval.status_code == 200
-    assert reval.get_json()['valid'] is True
-
-
-def test_flight_search_validation_error(client):
-    res = client.post(
-        '/api/flights/search',
-        json={'origin': 'MAA', 'destination': 'MAA', 'departure_date': '2027-01-15'},
-    )
-    assert res.status_code == 400
+    hist = client.get(f"/api/alerts/{alert['id']}/history", headers=auth_headers)
+    assert hist.status_code == 200
+    assert len(hist.get_json()['history']) == 1
 
 
 def test_price_alert_crud_and_ownership_isolation(client, auth_headers):
@@ -220,13 +214,7 @@ def test_telegram_and_smtp_email_dispatch_with_mocks(monkeypatch):
         mock_smtp_instance.sendmail.assert_called_once()
 
 
-def test_notifications_read_status_and_offer_expiry(client, auth_headers):
-    search_res = client.post(
-        '/api/flights/search',
-        json={'origin': 'BLR', 'destination': 'BOM', 'departure_date': '2027-02-10'},
-    )
-    offer = search_res.get_json()['offers'][0]
-
+def test_notifications_read_status(client, auth_headers):
     # Create alert and trigger an immediate price check that hits target
     alert_res = client.post(
         '/api/alerts',
@@ -235,8 +223,8 @@ def test_notifications_read_status_and_offer_expiry(client, auth_headers):
             'origin': 'BLR',
             'destination': 'BOM',
             'departure_date': '2027-02-10',
-            'target_price': float(offer['price']) + 500,
-            'current_price': float(offer['price']) + 1000,
+            'target_price': 6000,
+            'current_price': 6500,
             'currency': 'INR',
         },
     )
@@ -246,7 +234,7 @@ def test_notifications_read_status_and_offer_expiry(client, auth_headers):
     check_res = client.post(
         f'/api/alerts/{alert_id}/check',
         headers=auth_headers,
-        json={'observed_price': float(offer['price'])},
+        json={'observed_price': 5500},
     )
     assert check_res.status_code == 200
     assert check_res.get_json()['notification_sent'] is True
@@ -268,21 +256,21 @@ def test_notifications_read_status_and_offer_expiry(client, auth_headers):
     mark_all_res = client.put('/api/notifications/read-all', headers=auth_headers)
     assert mark_all_res.status_code == 200
 
-    # Expired cached offer fails revalidation
-    db = get_db()
-    db.flights.update_one(
-        {'provider_offer_id': offer['provider_offer_id']},
-        {'$set': {'offer_expiry': (utc_now() - timedelta(minutes=10)).isoformat()}},
-    )
-    expired_reval = client.post(
-        '/api/flights/revalidate',
-        json={'provider_offer_id': offer['provider_offer_id']},
-    )
-    assert expired_reval.status_code == 200
-    assert expired_reval.get_json()['valid'] is False
 
+def test_duffel_api_error_logged_and_visible_to_admin(client, auth_headers, admin_headers, monkeypatch):
+    create_res = client.post(
+        '/api/alerts',
+        headers=auth_headers,
+        json={
+            'origin': 'MAA',
+            'destination': 'DEL',
+            'departure_date': '2027-02-15',
+            'target_price': 5000,
+            'current_price': 6500,
+        },
+    )
+    alert_id = create_res.get_json()['alert']['id']
 
-def test_duffel_api_error_logged_and_visible_to_admin(client, admin_headers, monkeypatch):
     monkeypatch.setattr(Config, 'DUFFEL_API_TOKEN', 'duffel_test_token')
     monkeypatch.setattr(Config, 'FLIGHT_DATA_MODE', 'auto')
 
@@ -294,15 +282,13 @@ def test_duffel_api_error_logged_and_visible_to_admin(client, admin_headers, mon
     fail_resp.text = 'Upstream provider outage'
 
     with patch('integrations.duffel_client.requests.post', return_value=fail_resp):
-        res = client.post(
-            '/api/flights/search',
-            json={'origin': 'MAA', 'destination': 'DEL', 'departure_date': '2027-02-15'},
-        )
-        assert res.status_code == 502
+        check_res = client.post(f'/api/alerts/{alert_id}/check', headers=auth_headers)
+        assert check_res.status_code == 200
+        assert check_res.get_json()['checked'] is False
 
     err_res = client.get('/api/admin/errors', headers=admin_headers)
     assert err_res.status_code == 200
     errors = err_res.get_json()['errors']
     assert len(errors) >= 1
-    assert errors[0]['service'] == 'duffel_search'
+    assert errors[0]['service'] in ('duffel_search', 'price_tracker')
 

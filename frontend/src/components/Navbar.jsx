@@ -76,9 +76,6 @@ export default function Navbar() {
           <NavLink to="/" className={navLinkClass} end>
             Home
           </NavLink>
-          <NavLink to="/search" className={navLinkClass}>
-            Search Fares
-          </NavLink>
           <NavLink to="/dashboard" className={navLinkClass}>
             Price Alerts
           </NavLink>
@@ -156,9 +153,6 @@ export default function Navbar() {
           <div className="flex flex-col gap-2">
             <Link to="/" onClick={() => setMobileOpen(false)} className="rounded-lg px-3 py-2 text-sm font-medium hover:bg-slate-100 dark:hover:bg-navy-800">
               Home
-            </Link>
-            <Link to="/search" onClick={() => setMobileOpen(false)} className="rounded-lg px-3 py-2 text-sm font-medium hover:bg-slate-100 dark:hover:bg-navy-800">
-              Search Fares
             </Link>
             <Link to="/dashboard" onClick={() => setMobileOpen(false)} className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium hover:bg-slate-100 dark:hover:bg-navy-800">
               <LayoutDashboard className="h-4 w-4 text-blue-600" /> Price Alerts

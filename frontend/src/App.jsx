@@ -6,8 +6,6 @@ import MainLayout from './layouts/MainLayout';
 import ProtectedRoute from './components/ProtectedRoute';
 
 import LandingPage from './pages/LandingPage';
-import SearchResultsPage from './pages/SearchResultsPage';
-import FlightDetailsPage from './pages/FlightDetailsPage';
 import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
 import ForgotPasswordPage from './pages/ForgotPasswordPage';
@@ -25,8 +23,6 @@ export default function App() {
             <Routes>
               <Route element={<MainLayout />}>
                 <Route path="/" element={<LandingPage />} />
-                <Route path="/search" element={<SearchResultsPage />} />
-                <Route path="/flights/:id" element={<FlightDetailsPage />} />
                 <Route path="/login" element={<LoginPage />} />
                 <Route path="/register" element={<RegisterPage />} />
                 <Route path="/forgot-password" element={<ForgotPasswordPage />} />

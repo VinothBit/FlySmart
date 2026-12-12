@@ -1,6 +1,7 @@
 from bson import ObjectId
 from flask import g, jsonify, request
 from config.database import get_db
+from integrations.duffel_client import duffel_client
 from middleware.validators import validate_iata, validate_iso_date, validate_positive_number
 from models.schemas import serialize_doc, utc_now
 from price_tracker.tracker_service import check_single_alert
@@ -19,6 +20,8 @@ def create_alert():
 
     if not validate_iata(origin) or not validate_iata(destination):
         return jsonify({'error': 'Valid 3-letter origin and destination codes are required.'}), 400
+    if origin == destination:
+        return jsonify({'error': 'Origin and destination airports cannot be the same.'}), 400
     if not validate_iso_date(departure_date):
         return jsonify({'error': 'Valid departure_date (YYYY-MM-DD) is required.'}), 400
     if not validate_positive_number(target_price):
@@ -27,6 +30,23 @@ def create_alert():
     db = get_db()
     now = utc_now()
     curr_val = float(current_price) if current_price is not None else None
+
+    if curr_val is None:
+        try:
+            search_res = duffel_client.search_offers(
+                origin=origin,
+                destination=destination,
+                departure_date=departure_date,
+                passengers=1,
+                cabin_class='economy',
+            )
+            offers = search_res.get('offers', [])
+            if offers:
+                cheapest = min(offers, key=lambda o: float(o['price']))
+                curr_val = float(cheapest['price'])
+                currency = cheapest.get('currency', currency)
+        except Exception:
+            curr_val = None
 
     alert_doc = {
         'user_id': g.current_user_id,

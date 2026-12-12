@@ -10,23 +10,12 @@ import {
   ArrowRight,
   Sparkles,
 } from 'lucide-react';
-import FlightSearchForm from '../components/FlightSearchForm';
+import QuickPriceAlertForm from '../components/QuickPriceAlertForm';
 import { POPULAR_DESTINATIONS, TRENDING_DEALS } from '../data/airports';
-import { formatCurrency, getFutureDate } from '../utils/formatters';
+import { formatCurrency } from '../utils/formatters';
 
 export default function LandingPage() {
   const navigate = useNavigate();
-
-  const handleQuickRoute = (origin, destination) => {
-    const qs = new URLSearchParams({
-      origin,
-      destination,
-      departure_date: getFutureDate(14),
-      passengers: '1',
-      cabin_class: 'economy',
-    });
-    navigate(`/search?${qs.toString()}`);
-  };
 
   return (
     <div>
@@ -39,7 +28,7 @@ export default function LandingPage() {
           <div className="mx-auto max-w-3xl text-center">
             <span className="inline-flex items-center gap-2 rounded-full border border-blue-400/30 bg-blue-500/15 px-4 py-1.5 text-xs font-semibold text-blue-200 backdrop-blur-sm">
               <Sparkles className="h-3.5 w-3.5 text-sky-300" />
-              Intelligent Flight Search &amp; Real-Time Price Alert Platform
+              Intelligent Flight Price Alert &amp; Fare Monitoring Platform
             </span>
             <h1 className="mt-5 font-display text-4xl font-extrabold tracking-tight text-white sm:text-5xl lg:text-6xl">
               Track Smarter.{' '}
@@ -49,23 +38,17 @@ export default function LandingPage() {
               for Flights.
             </h1>
             <p className="mt-4 text-base text-slate-300 sm:text-lg">
-              Compare live airline fares via Duffel, monitor ticket price drops 24/7, and receive instant Email &amp; Telegram alerts the moment your target fare hits.
+              Set your target ticket price for any route, monitor live airline fares 24/7, and receive instant Email &amp; Telegram alerts the moment prices drop.
             </p>
             <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
               <Link to="/dashboard" className="btn-primary px-6 py-3">
-                <BellRing className="h-4 w-4" /> Set Price Alert
-              </Link>
-              <Link
-                to="/search"
-                className="inline-flex items-center gap-2 rounded-xl border border-white/25 bg-white/10 px-6 py-3 text-sm font-semibold text-white hover:bg-white/20 transition-all"
-              >
-                Search &amp; Compare Fares <ArrowRight className="h-4 w-4" />
+                <BellRing className="h-4 w-4" /> Open Price Alert Dashboard
               </Link>
             </div>
           </div>
 
           <div className="mt-10 text-slate-900 dark:text-slate-100">
-            <FlightSearchForm />
+            <QuickPriceAlertForm />
           </div>
 
           <div className="mt-8 grid grid-cols-2 gap-4 text-center sm:grid-cols-4">
@@ -87,22 +70,22 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* Trending Flight Deals */}
+      {/* Monitored Price Drops */}
       <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
         <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
           <div>
             <span className="text-xs font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400">
-              Live Fare Drops
+              Sample Fare Drops
             </span>
             <h2 className="mt-1 font-display text-2xl font-bold text-navy-900 dark:text-white sm:text-3xl">
-              Trending Flight Deals
+              Recently Detected Price Drops
             </h2>
           </div>
           <Link
-            to="/search"
+            to="/dashboard"
             className="inline-flex items-center gap-1.5 text-sm font-semibold text-blue-600 hover:text-blue-700 dark:text-blue-400"
           >
-            Explore all routes <ArrowRight className="h-4 w-4" />
+            Track your own route <ArrowRight className="h-4 w-4" />
           </Link>
         </div>
 
@@ -110,10 +93,10 @@ export default function LandingPage() {
           {TRENDING_DEALS.map((deal) => (
             <div
               key={deal.id}
-              onClick={() => handleQuickRoute(deal.origin, deal.destination)}
+              onClick={() => navigate('/dashboard')}
               role="button"
               tabIndex={0}
-              onKeyDown={(e) => e.key === 'Enter' && handleQuickRoute(deal.origin, deal.destination)}
+              onKeyDown={(e) => e.key === 'Enter' && navigate('/dashboard')}
               className="group cursor-pointer rounded-2xl border border-slate-200 bg-white p-5 shadow-sm hover:-translate-y-1 hover:border-blue-300 hover:shadow-lg dark:border-navy-800 dark:bg-navy-900 transition-all"
             >
               <div className="flex items-center justify-between">
@@ -142,7 +125,7 @@ export default function LandingPage() {
                   </p>
                 </div>
                 <span className="text-xs font-semibold text-blue-600 group-hover:underline dark:text-blue-400">
-                  Check Offers &rarr;
+                  Track Route &rarr;
                 </span>
               </div>
             </div>
@@ -170,7 +153,7 @@ export default function LandingPage() {
                   {
                     icon: TrendingDown,
                     title: 'Automated Price History & Trend Analytics',
-                    desc: 'Every scheduled observation is logged in MongoDB so you can inspect historical fare curves before booking.',
+                    desc: 'Every scheduled observation is logged in MongoDB so you can inspect historical fare curves anytime.',
                   },
                   {
                     icon: Send,
@@ -198,9 +181,6 @@ export default function LandingPage() {
               <div className="mt-8 flex flex-wrap gap-3">
                 <Link to="/dashboard" className="btn-primary">
                   Open Price Alert Dashboard
-                </Link>
-                <Link to="/search" className="btn-secondary">
-                  Search &amp; Track a Route
                 </Link>
               </div>
             </div>
@@ -262,14 +242,14 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* Popular Destinations */}
+      {/* Popular Monitored Routes */}
       <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
         <div>
           <span className="text-xs font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400">
-            Explore Destinations
+            Explore Routes
           </span>
           <h2 className="mt-1 font-display text-2xl font-bold text-navy-900 dark:text-white sm:text-3xl">
-            Popular Routes on FlySmart
+            Popular Routes to Monitor
           </h2>
         </div>
 
@@ -278,7 +258,7 @@ export default function LandingPage() {
             <button
               key={dest.id}
               type="button"
-              onClick={() => handleQuickRoute(dest.origin, dest.destination)}
+              onClick={() => navigate('/dashboard')}
               className="group relative overflow-hidden rounded-2xl border border-slate-200 bg-white text-left shadow-sm transition-all hover:-translate-y-1 hover:shadow-lg dark:border-navy-800 dark:bg-navy-900"
             >
               <div className="aspect-[16/10] w-full overflow-hidden bg-slate-200 dark:bg-navy-800">
@@ -300,7 +280,7 @@ export default function LandingPage() {
                 </div>
                 <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{dest.tagline}</p>
                 <p className="mt-3 text-sm font-bold text-navy-900 dark:text-blue-300">
-                  From {formatCurrency(dest.typicalPrice, dest.currency)}
+                  Typical fare ~ {formatCurrency(dest.typicalPrice, dest.currency)}
                 </p>
               </div>
             </button>
