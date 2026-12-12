@@ -512,5 +512,30 @@ def test_admin_login_logout_tracking_and_audit_logs(client, admin_headers):
     assert 'register' in user_events
 
 
+def test_forgot_password_sends_reset_email_in_production(client, monkeypatch):
+    reg = client.post(
+        '/api/auth/register',
+        json={'name': 'Reset User', 'email': 'resetme@example.com', 'password': 'OldPassword123'},
+    )
+    assert reg.status_code == 201
+
+    monkeypatch.setattr(Config, 'FLASK_ENV', 'production')
+    monkeypatch.setattr(Config, 'CORS_ORIGINS', ['https://flysmart-web.onrender.com'])
+    monkeypatch.setattr(Config, 'EMAIL_WEBHOOK_URL', 'https://script.google.com/macros/s/test/exec')
+
+    ok_resp = MagicMock()
+    ok_resp.status_code = 200
+    with patch('notifications.email_service.requests.post', return_value=ok_resp) as mock_post:
+        res = client.post('/api/auth/forgot-password', json={'email': 'resetme@example.com'})
+        assert res.status_code == 200
+        data = res.get_json()
+        assert 'dev_reset_token' not in data
+        mock_post.assert_called_once()
+        sent_payload = mock_post.call_args.kwargs['json']
+        assert sent_payload['to'] == 'resetme@example.com'
+        assert 'https://flysmart-web.onrender.com/reset-password?token=' in sent_payload['html']
+
+
+
 
 

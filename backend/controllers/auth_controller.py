@@ -4,9 +4,11 @@ from datetime import timedelta
 from bson import ObjectId
 from flask import g, jsonify, request
 from config.database import get_db
+from config.settings import Config
 from middleware.auth_middleware import create_access_token
 from middleware.validators import validate_email
 from models.schemas import default_notification_preferences, serialize_user, utc_now
+from notifications.email_service import send_email_notification
 from services.password_service import hash_password, verify_password
 
 
@@ -145,8 +147,28 @@ def forgot_password():
             {'_id': user['_id']},
             {'$set': {'reset_token_hash': token_hash, 'reset_token_expires': expires_at}},
         )
-        # Expose dev token only outside production so local/test resets work cleanly without SMTP
-        from config.settings import Config
+
+        frontend_origin = 'https://flysmart-web.onrender.com'
+        for origin in Config.CORS_ORIGINS:
+            if origin.startswith('https://'):
+                frontend_origin = origin.rstrip('/')
+                break
+        if Config.FLASK_ENV != 'production' and Config.CORS_ORIGINS:
+            frontend_origin = Config.CORS_ORIGINS[0].rstrip('/')
+
+        reset_url = f'{frontend_origin}/reset-password?token={raw_token}'
+        send_email_notification(
+            to_email=user['email'],
+            subject='FlySmart Password Reset Request',
+            message=(
+                f"Hi {user.get('name') or 'Traveler'}, click the button below to reset your FlySmart password "
+                f"(link expires in 30 minutes), or paste this reset token: {raw_token}"
+            ),
+            cta_url=reset_url,
+            cta_label='Reset Password',
+        )
+
+        # Expose dev token only outside production so local/test resets work cleanly without email
         if Config.FLASK_ENV != 'production':
             response_payload['dev_reset_token'] = raw_token
 

@@ -11,13 +11,15 @@ from models.schemas import log_api_error
 logger = logging.getLogger(__name__)
 
 
-def _build_html_body(message, subject=''):
+def _build_html_body(message, subject='', cta_url=None, cta_label=None):
     app_url = 'https://flysmart-web.onrender.com/dashboard'
     if Config.CORS_ORIGINS:
         for origin in Config.CORS_ORIGINS:
             if origin.startswith('https://'):
                 app_url = f"{origin.rstrip('/')}/dashboard"
                 break
+    button_url = cta_url or app_url
+    button_text = cta_label or 'Open Price Alert Dashboard'
     return f"""
         <div style="background:#f8fafc;padding:24px 12px;font-family:Inter,Segoe UI,Arial,sans-serif;">
           <div style="max-width:560px;margin:auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:14px;overflow:hidden;">
@@ -29,9 +31,9 @@ def _build_html_body(message, subject=''):
               <div style="background:#eff6ff;border-left:4px solid #2563eb;border-radius:8px;padding:14px 16px;margin-bottom:20px;">
                 <p style="margin:0;font-size:15px;color:#0f172a;line-height:1.6;font-weight:500;">{message}</p>
               </div>
-              <a href="{app_url}" style="display:inline-block;background:#2563eb;color:#ffffff;text-decoration:none;font-size:14px;font-weight:600;padding:11px 20px;border-radius:8px;">Open Price Alert Dashboard</a>
+              <a href="{button_url}" style="display:inline-block;background:#2563eb;color:#ffffff;text-decoration:none;font-size:14px;font-weight:600;padding:11px 20px;border-radius:8px;">{button_text}</a>
               <hr style="border:none;border-top:1px solid #e2e8f0;margin:22px 0 14px;" />
-              <p style="margin:0;font-size:12px;color:#64748b;line-height:1.5;">You are receiving this automated notification because you set a live fare alert on FlySmart. Manage or pause alerts anytime from your dashboard.</p>
+              <p style="margin:0;font-size:12px;color:#64748b;line-height:1.5;">You are receiving this automated notification from FlySmart.</p>
             </div>
           </div>
         </div>
@@ -105,11 +107,11 @@ def _send_via_webhook(to_email, subject, message, html_body):
     return {'sent': True, 'status': 'delivered', 'channel': 'email'}
 
 
-def send_email_notification(to_email, subject, message):
+def send_email_notification(to_email, subject, message, cta_url=None, cta_label=None):
     if not to_email:
         return {'sent': False, 'status': 'skipped', 'channel': 'email'}
 
-    html_body = _build_html_body(message, subject=subject)
+    html_body = _build_html_body(message, subject=subject, cta_url=cta_url, cta_label=cta_label)
 
     # Prefer HTTPS Port 443 email providers when configured (Render free tier blocks SMTP ports 25/465/587)
     https_providers = [

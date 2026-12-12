@@ -57,6 +57,21 @@ export default function ForgotPasswordPage() {
           </button>
         </form>
 
+        {resetInfo && !resetInfo.dev_reset_token && (
+          <div className="mt-5 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-xs text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200">
+            <p className="font-bold">Check your inbox</p>
+            <p className="mt-1">
+              If an account exists for <strong>{email}</strong>, we sent a password reset link and token (valid for 30 minutes).
+            </p>
+            <Link
+              to="/reset-password"
+              className="mt-2 inline-block font-semibold text-emerald-700 underline dark:text-emerald-300"
+            >
+              Already have the token? Reset Password &rarr;
+            </Link>
+          </div>
+        )}
+
         {resetInfo?.dev_reset_token && (
           <div className="mt-5 rounded-xl border border-blue-200 bg-blue-50 p-4 text-xs text-blue-900 dark:border-blue-800 dark:bg-blue-950/60 dark:text-blue-200">
             <p className="font-bold">Development Reset Token:</p>
