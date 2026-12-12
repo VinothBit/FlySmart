@@ -5,6 +5,7 @@ mongomock>=4.2.0
 PyJWT>=2.9.0
 bcrypt>=4.2.0
 requests>=2.32.0
+protobuf>=5.27.0
 APScheduler>=3.10.4
 celery>=5.4.0
 redis>=5.2.0

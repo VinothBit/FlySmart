@@ -272,7 +272,7 @@ def test_duffel_api_error_logged_and_visible_to_admin(client, auth_headers, admi
     alert_id = create_res.get_json()['alert']['id']
 
     monkeypatch.setattr(Config, 'DUFFEL_API_TOKEN', 'duffel_test_token')
-    monkeypatch.setattr(Config, 'FLIGHT_DATA_MODE', 'auto')
+    monkeypatch.setattr(Config, 'FLIGHT_DATA_MODE', 'duffel')
 
     from integrations.duffel_client import duffel_client
     monkeypatch.setattr(duffel_client, 'token', 'duffel_test_token')
@@ -349,4 +349,55 @@ def test_serpapi_google_flights_realtime_parsing(monkeypatch):
         assert cheapest['price'] == 4899.0
         assert cheapest['currency'] == 'INR'
         assert cheapest['is_mock'] is False
+
+
+def test_google_flights_direct_parsing(monkeypatch):
+    import json
+    from integrations.google_flights_direct import google_flights_direct_client, _DIRECT_CACHE
+
+    _DIRECT_CACHE.clear()
+    monkeypatch.setattr(Config, 'DISPLAY_CURRENCY', 'INR')
+
+    fake_payload = [
+        None,
+        None,
+        None,
+        [
+            [
+                [
+                    [
+                        'one-way',
+                        ['Air India'],
+                        [
+                            [
+                                None, None, None, 'MAA', 'Chennai', 'New Delhi', 'DEL', None,
+                                [22, 15], None, [1, 10], 175, None, None, None, None, None, None,
+                                None, None, [2026, 12, 26], [2026, 12, 27], ['AI', '2504', None, 'Air India'],
+                            ]
+                        ],
+                    ],
+                    [[None, 11775]],
+                ]
+            ],
+            [],
+        ],
+    ]
+    fake_html = f'<html><script class="ds:1">AF_initDataCallback({{key: "ds:1", data:{json.dumps(fake_payload)}, sideChannel: {{}}}});</script></html>'
+
+    mock_resp = MagicMock()
+    mock_resp.status_code = 200
+    mock_resp.text = fake_html
+
+    with patch('integrations.google_flights_direct.requests.get', return_value=mock_resp) as mock_get:
+        res = google_flights_direct_client.search_offers('MAA', 'DEL', '2026-12-26', use_cache=False)
+        mock_get.assert_called_once()
+        assert res['mode'] == 'google_flights'
+        assert len(res['offers']) == 1
+        offer = res['offers'][0]
+        assert offer['airline'] == 'Air India'
+        assert offer['flight_number'] == 'AI 2504'
+        assert offer['price'] == 11775.0
+        assert offer['currency'] == 'INR'
+        assert offer['departure_time'] == '2026-12-26T22:15:00'
+        assert offer['is_mock'] is False
 

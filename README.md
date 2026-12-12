@@ -6,7 +6,7 @@ FlySmart is a full-stack automated flight price-alert and notification platform 
 
 ## Core Capabilities
 
-- **Instant Price Alert Setup**: Set target fares for any origin/destination route and departure date; FlySmart automatically fetches the current live fare via **SerpApi Google Flights** (250 free real-time searches/month) or **Duffel API v2**, with mock fallback when keys are unset.
+- **Instant Price Alert Setup**: Set target fares for any origin/destination route and departure date; FlySmart automatically fetches real-time airline fares in INR via **Google Flights** (zero API key required, with optional **SerpApi** or **Duffel** support).
 - **Intelligent Price Tracking Engine**: An **APScheduler** background job (plus optional **Celery + Redis** worker) periodically checks fares, stores timestamped `price_history` observations, detects `PRICE_DROP`, `TARGET_REACHED`, and `PRICE_INCREASE` events, and prevents duplicate notifications.
 - **Multi-Channel Notifications**: Dispatches alerts via **SMTP Email**, **Telegram Bot API**, and **In-App Notifications** with per-user preferences and read/unread tracking.
 - **User & Admin Dashboards**: Interactive Recharts price history charts, alert CRUD, and an RBAC-protected Admin Control Center for users, active alerts, notifications, and API error logs.
