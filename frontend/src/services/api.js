@@ -36,6 +36,7 @@ api.interceptors.response.use(
 export const authApi = {
   register: (payload) => api.post('/auth/register', payload).then((r) => r.data),
   login: (payload) => api.post('/auth/login', payload).then((r) => r.data),
+  logout: () => api.post('/auth/logout').then((r) => r.data),
   forgotPassword: (payload) => api.post('/auth/forgot-password', payload).then((r) => r.data),
   resetPassword: (payload) => api.post('/auth/reset-password', payload).then((r) => r.data),
   getProfile: () => api.get('/auth/me').then((r) => r.data),
@@ -65,6 +66,7 @@ export const adminApi = {
   getAlerts: () => api.get('/admin/alerts').then((r) => r.data),
   getNotifications: () => api.get('/admin/notifications').then((r) => r.data),
   getErrors: () => api.get('/admin/errors').then((r) => r.data),
+  getAuthLogs: () => api.get('/admin/auth-logs').then((r) => r.data),
 };
 
 export default api;

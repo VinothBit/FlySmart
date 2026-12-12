@@ -22,12 +22,19 @@ export function AuthProvider({ children }) {
     setUser(nextUser);
   }, []);
 
-  const logout = useCallback(() => {
+  const clearLocalSession = useCallback(() => {
     localStorage.removeItem('flysmart_token');
     localStorage.removeItem('flysmart_user');
     setToken(null);
     setUser(null);
   }, []);
+
+  const logout = useCallback(() => {
+    if (localStorage.getItem('flysmart_token')) {
+      authApi.logout().catch(() => {});
+    }
+    clearLocalSession();
+  }, [clearLocalSession]);
 
   const refreshProfile = useCallback(async () => {
     if (!localStorage.getItem('flysmart_token')) {
@@ -41,18 +48,18 @@ export function AuthProvider({ children }) {
         localStorage.setItem('flysmart_user', JSON.stringify(data.user));
       }
     } catch {
-      logout();
+      clearLocalSession();
     } finally {
       setLoading(false);
     }
-  }, [logout]);
+  }, [clearLocalSession]);
 
   useEffect(() => {
     refreshProfile();
-    const handleUnauthorized = () => logout();
+    const handleUnauthorized = () => clearLocalSession();
     window.addEventListener('flysmart:unauthorized', handleUnauthorized);
     return () => window.removeEventListener('flysmart:unauthorized', handleUnauthorized);
-  }, [refreshProfile, logout]);
+  }, [refreshProfile, clearLocalSession]);
 
   const login = async (credentials) => {
     const data = await authApi.login(credentials);

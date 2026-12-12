@@ -10,6 +10,37 @@ from models.schemas import default_notification_preferences, serialize_user, utc
 from services.password_service import hash_password, verify_password
 
 
+def _record_auth_event(db, user, event_type, now=None):
+    """Persist login/register/logout audit record and update user session fields."""
+    ts = now or utc_now()
+    ip_addr = request.headers.get('X-Forwarded-For', request.remote_addr or '').split(',')[0].strip()
+    user_agent = (request.headers.get('User-Agent') or '')[:160]
+    db.auth_logs.insert_one({
+        'user_id': str(user['_id']),
+        'name': user.get('name', ''),
+        'email': user.get('email', ''),
+        'role': user.get('role', 'user'),
+        'event': event_type,
+        'ip_address': ip_addr,
+        'user_agent': user_agent,
+        'created_at': ts,
+    })
+
+    if event_type == 'logout':
+        db.users.update_one(
+            {'_id': user['_id']},
+            {'$set': {'last_logout_at': ts, 'is_online': False, 'updated_at': ts}},
+        )
+    else:
+        db.users.update_one(
+            {'_id': user['_id']},
+            {
+                '$set': {'last_login_at': ts, 'is_online': True, 'updated_at': ts},
+                '$inc': {'login_count': 1},
+            },
+        )
+
+
 def register_user():
     data = request.get_json(silent=True) or {}
     name = (data.get('name') or '').strip()
@@ -37,6 +68,7 @@ def register_user():
         'phone': phone,
         'role': 'user',
         'is_active': True,
+        'last_logout_at': None,
         'notification_preferences': default_notification_preferences(),
         'created_at': now,
         'updated_at': now,
@@ -44,7 +76,8 @@ def register_user():
     inserted = db.users.insert_one(user_doc)
     user_doc['_id'] = inserted.inserted_id
     db.users.update_one({'_id': inserted.inserted_id}, {'$set': {'user_id': str(inserted.inserted_id)}})
-    user_doc['user_id'] = str(inserted.inserted_id)
+    _record_auth_event(db, user_doc, 'register', now=now)
+    user_doc = db.users.find_one({'_id': inserted.inserted_id}) or user_doc
 
     token = create_access_token(inserted.inserted_id, role='user')
     return jsonify({
@@ -74,12 +107,22 @@ def login_user():
     if not verify_password(password, stored_hash):
         return jsonify({'error': 'Invalid email or password.'}), 401
 
+    _record_auth_event(db, user, 'login')
+    updated_user = db.users.find_one({'_id': user['_id']}) or user
     token = create_access_token(user['_id'], role=user.get('role', 'user'))
     return jsonify({
         'message': 'Login successful.',
         'token': token,
-        'user': serialize_user(user),
+        'user': serialize_user(updated_user),
     }), 200
+
+
+def logout_user():
+    db = get_db()
+    user = getattr(g, 'current_user', None)
+    if user:
+        _record_auth_event(db, user, 'logout')
+    return jsonify({'message': 'Logged out successfully.'}), 200
 
 
 def forgot_password():

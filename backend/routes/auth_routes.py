@@ -3,6 +3,7 @@ from controllers.auth_controller import (
     forgot_password,
     get_me,
     login_user,
+    logout_user,
     register_user,
     reset_password,
     update_profile,
@@ -14,6 +15,7 @@ auth_bp = Blueprint('auth', __name__, url_prefix='/api/auth')
 
 auth_bp.post('/register')(rate_limit(30)(register_user))
 auth_bp.post('/login')(rate_limit(40)(login_user))
+auth_bp.post('/logout')(jwt_required(logout_user))
 auth_bp.post('/forgot-password')(rate_limit(20)(forgot_password))
 auth_bp.post('/reset-password')(rate_limit(20)(reset_password))
 auth_bp.get('/me')(jwt_required(get_me))

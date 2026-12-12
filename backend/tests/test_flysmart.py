@@ -480,4 +480,37 @@ def test_https_email_providers_for_cloud_deploy(monkeypatch):
         assert mock_post.call_args.args[0] == 'https://script.google.com/macros/s/test/exec'
 
 
+def test_admin_login_logout_tracking_and_audit_logs(client, admin_headers):
+    reg = client.post(
+        '/api/auth/register',
+        json={'name': 'Session User', 'email': 'session@example.com', 'password': 'StrongPassword99'},
+    )
+    assert reg.status_code == 201
+    user_token = reg.get_json()['token']
+    user_hdr = {'Authorization': f'Bearer {user_token}'}
+
+    dash_online = client.get('/api/admin/dashboard', headers=admin_headers).get_json()['stats']
+    assert dash_online['online_users'] >= 2
+    assert dash_online['total_logins'] >= 2
+
+    out_res = client.post('/api/auth/logout', headers=user_hdr)
+    assert out_res.status_code == 200
+
+    dash_after = client.get('/api/admin/dashboard', headers=admin_headers).get_json()['stats']
+    assert dash_after['total_logouts'] >= 1
+
+    users = client.get('/api/admin/users', headers=admin_headers).get_json()['users']
+    session_user = next(u for u in users if u['email'] == 'session@example.com')
+    assert session_user['is_online'] is False
+    assert session_user['login_count'] == 1
+    assert session_user['last_login_at'] is not None
+    assert session_user['last_logout_at'] is not None
+
+    logs = client.get('/api/admin/auth-logs', headers=admin_headers).get_json()['logs']
+    user_events = [l['event'] for l in logs if l['email'] == 'session@example.com']
+    assert 'logout' in user_events
+    assert 'register' in user_events
+
+
+
 

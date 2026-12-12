@@ -15,7 +15,19 @@ if str(BACKEND_ROOT) not in sys.path:
 
 from app import create_app
 from config.database import set_db
+from config.settings import Config
 from middleware.rate_limiter import reset_rate_limits
+
+
+@pytest.fixture(autouse=True)
+def _isolate_notification_config(monkeypatch):
+    monkeypatch.setattr(Config, 'BREVO_API_KEY', '')
+    monkeypatch.setattr(Config, 'RESEND_API_KEY', '')
+    monkeypatch.setattr(Config, 'EMAIL_WEBHOOK_URL', '')
+    monkeypatch.setattr(Config, 'EMAIL_WEBHOOK_SECRET', '')
+    monkeypatch.setattr(Config, 'SMTP_USER', '')
+    monkeypatch.setattr(Config, 'SMTP_PASSWORD', '')
+    monkeypatch.setattr(Config, 'TELEGRAM_BOT_TOKEN', '')
 
 
 @pytest.fixture()

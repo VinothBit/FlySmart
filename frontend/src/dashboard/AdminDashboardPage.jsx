@@ -3,7 +3,11 @@ import {
   Activity,
   AlertOctagon,
   Bell,
+  Clock,
+  LogIn,
+  LogOut,
   ShieldCheck,
+  UserCheck,
   Users,
 } from 'lucide-react';
 import { adminApi } from '../services/api';
@@ -12,9 +16,10 @@ import { formatCurrency, formatDateTime } from '../utils/formatters';
 
 export default function AdminDashboardPage() {
   const { addToast } = useToast();
-  const [tab, setTab] = useState('users'); // users | alerts | notifications | errors
+  const [tab, setTab] = useState('users'); // users | auth_logs | alerts | notifications | errors
   const [stats, setStats] = useState(null);
   const [users, setUsers] = useState([]);
+  const [authLogs, setAuthLogs] = useState([]);
   const [alerts, setAlerts] = useState([]);
   const [notifications, setNotifications] = useState([]);
   const [errors, setErrors] = useState([]);
@@ -23,15 +28,17 @@ export default function AdminDashboardPage() {
   const loadAdminData = useCallback(async () => {
     setLoading(true);
     try {
-      const [dash, u, a, n, e] = await Promise.all([
+      const [dash, u, logsRes, a, n, e] = await Promise.all([
         adminApi.getDashboard(),
         adminApi.getUsers(),
+        adminApi.getAuthLogs(),
         adminApi.getAlerts(),
         adminApi.getNotifications(),
         adminApi.getErrors(),
       ]);
       setStats(dash.stats);
       setUsers(u.users || []);
+      setAuthLogs(logsRes.logs || []);
       setAlerts(a.alerts || []);
       setNotifications(n.notifications || []);
       setErrors(e.errors || []);
@@ -73,11 +80,13 @@ export default function AdminDashboardPage() {
       </div>
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
         {[
-          { label: 'Users', value: stats?.total_users ?? 0, icon: Users },
+          { label: 'Total Users', value: stats?.total_users ?? 0, icon: Users },
+          { label: 'Logged In Now', value: stats?.online_users ?? 0, icon: UserCheck },
+          { label: 'Total Logins', value: stats?.total_logins ?? 0, icon: LogIn },
+          { label: 'Total Logouts', value: stats?.total_logouts ?? 0, icon: LogOut },
           { label: 'Active Alerts', value: stats?.active_alerts ?? 0, icon: Bell },
-          { label: 'Notifications', value: stats?.total_notifications ?? 0, icon: Activity },
           { label: 'API Errors', value: stats?.api_errors ?? 0, icon: AlertOctagon },
         ].map((item) => (
           <div
@@ -99,6 +108,7 @@ export default function AdminDashboardPage() {
       <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-3 dark:border-navy-800">
         {[
           { key: 'users', label: `Users (${users.length})` },
+          { key: 'auth_logs', label: `Login / Logout History (${authLogs.length})` },
           { key: 'alerts', label: `Price Alerts (${alerts.length})` },
           { key: 'notifications', label: `Notifications (${notifications.length})` },
           { key: 'errors', label: `API Errors (${errors.length})` },
@@ -124,19 +134,48 @@ export default function AdminDashboardPage() {
           <table className="w-full text-left text-sm">
             <thead>
               <tr className="border-b border-slate-100 text-xs uppercase text-slate-400 dark:border-navy-800">
-                <th className="py-3 px-3">Name</th>
-                <th className="py-3 px-3">Email</th>
+                <th className="py-3 px-3">User</th>
                 <th className="py-3 px-3">Role</th>
-                <th className="py-3 px-3">Status</th>
+                <th className="py-3 px-3">Session</th>
+                <th className="py-3 px-3">Logins</th>
+                <th className="py-3 px-3">Last Login</th>
+                <th className="py-3 px-3">Last Logout</th>
+                <th className="py-3 px-3">Joined</th>
+                <th className="py-3 px-3">Account</th>
                 <th className="py-3 px-3 text-right">Action</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-navy-800">
               {users.map((u) => (
                 <tr key={u.id}>
-                  <td className="py-3 px-3 font-semibold">{u.name}</td>
-                  <td className="py-3 px-3 text-slate-500">{u.email}</td>
+                  <td className="py-3 px-3">
+                    <p className="font-semibold text-slate-900 dark:text-white">{u.name}</p>
+                    <p className="text-xs text-slate-500">{u.email}</p>
+                    {u.phone && <p className="text-[11px] text-slate-400">{u.phone}</p>}
+                  </td>
                   <td className="py-3 px-3 uppercase text-xs font-bold text-blue-600">{u.role}</td>
+                  <td className="py-3 px-3">
+                    <span
+                      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold ${
+                        u.is_online
+                          ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
+                          : 'bg-slate-100 text-slate-600 dark:bg-navy-800 dark:text-slate-400'
+                      }`}
+                    >
+                      <span className={`h-1.5 w-1.5 rounded-full ${u.is_online ? 'bg-emerald-500' : 'bg-slate-400'}`} />
+                      {u.is_online ? 'Online' : 'Logged Out'}
+                    </span>
+                  </td>
+                  <td className="py-3 px-3 font-semibold">{u.login_count ?? 0}</td>
+                  <td className="py-3 px-3 text-xs text-slate-500 whitespace-nowrap">
+                    {formatDateTime(u.last_login_at)}
+                  </td>
+                  <td className="py-3 px-3 text-xs text-slate-500 whitespace-nowrap">
+                    {formatDateTime(u.last_logout_at)}
+                  </td>
+                  <td className="py-3 px-3 text-xs text-slate-500 whitespace-nowrap">
+                    {formatDateTime(u.created_at)}
+                  </td>
                   <td className="py-3 px-3">
                     <span
                       className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
@@ -159,6 +198,61 @@ export default function AdminDashboardPage() {
                   </td>
                 </tr>
               ))}
+            </tbody>
+          </table>
+        )}
+
+        {tab === 'auth_logs' && (
+          <table className="w-full text-left text-sm">
+            <thead>
+              <tr className="border-b border-slate-100 text-xs uppercase text-slate-400 dark:border-navy-800">
+                <th className="py-3 px-3">Event</th>
+                <th className="py-3 px-3">User</th>
+                <th className="py-3 px-3">Role</th>
+                <th className="py-3 px-3">IP Address</th>
+                <th className="py-3 px-3">Time</th>
+                <th className="py-3 px-3">Browser / Device</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 dark:divide-navy-800">
+              {authLogs.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="py-6 text-center text-sm text-slate-500">
+                    No login or logout events recorded yet.
+                  </td>
+                </tr>
+              ) : (
+                authLogs.map((log) => (
+                  <tr key={log.id}>
+                    <td className="py-3 px-3">
+                      <span
+                        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-bold uppercase ${
+                          log.event === 'logout'
+                            ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
+                            : log.event === 'register'
+                            ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300'
+                            : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
+                        }`}
+                      >
+                        <Clock className="h-3 w-3" />
+                        {log.event}
+                      </span>
+                    </td>
+                    <td className="py-3 px-3">
+                      <p className="font-semibold text-slate-900 dark:text-white">{log.name || '—'}</p>
+                      <p className="text-xs text-slate-500">{log.email}</p>
+                    </td>
+                    <td className="py-3 px-3 uppercase text-xs font-bold text-blue-600">{log.role}</td>
+                    <td className="py-3 px-3 text-xs font-mono text-slate-500">{log.ip_address || '—'}</td>
+                    <td className="py-3 px-3 text-xs text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                      {formatDateTime(log.created_at)}
+                    </td>
+                    <td className="py-3 px-3 text-xs text-slate-400 max-w-xs truncate" title={log.user_agent}>
+                      {log.user_agent || '—'}
+                    </td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         )}

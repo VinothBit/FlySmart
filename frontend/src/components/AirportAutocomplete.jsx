@@ -40,7 +40,11 @@ export default function AirportAutocomplete({ label, value, onChange, placeholde
       airport.name.toLowerCase().includes(q) ||
       airport.country.toLowerCase().includes(q)
     );
-  }).slice(0, 8);
+  }).slice(0, 30);
+
+  const customIata = query.trim().toUpperCase();
+  const isCustomCode =
+    /^[A-Z]{3}$/.test(customIata) && !AIRPORTS.some((a) => a.code === customIata);
 
   const handleSelect = (airport) => {
     onChange(airport.code);
@@ -81,31 +85,56 @@ export default function AirportAutocomplete({ label, value, onChange, placeholde
 
       {open && (
         <div className="absolute left-0 right-0 z-30 mt-1.5 max-h-64 overflow-y-auto rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl dark:border-navy-700 dark:bg-navy-900">
-          {filtered.length === 0 ? (
+          {filtered.length === 0 && !isCustomCode ? (
             <div className="px-3 py-2.5 text-xs text-slate-500">
-              No matching airport. Enter a 3-letter IATA code (e.g. MAA, DEL).
+              No matching airport in list. Type any 3-letter IATA code (e.g. CJB, TRZ, IXM).
             </div>
           ) : (
-            filtered.map((airport) => (
-              <button
-                key={airport.code}
-                type="button"
-                onClick={() => handleSelect(airport)}
-                className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left hover:bg-blue-50 dark:hover:bg-navy-800 transition-colors"
-              >
-                <div>
-                  <p className="text-sm font-semibold text-slate-900 dark:text-white">
-                    {airport.city}, {airport.country}
-                  </p>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 truncate max-w-[200px]">
-                    {airport.name}
-                  </p>
-                </div>
-                <span className="rounded-md bg-blue-100 px-2 py-0.5 text-xs font-bold text-blue-700 dark:bg-blue-950 dark:text-blue-300">
-                  {airport.code}
-                </span>
-              </button>
-            ))
+            <>
+              {isCustomCode && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onChange(customIata);
+                    setQuery(customIata);
+                    setOpen(false);
+                  }}
+                  className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left hover:bg-blue-50 dark:hover:bg-navy-800 transition-colors"
+                >
+                  <div>
+                    <p className="text-sm font-semibold text-slate-900 dark:text-white">
+                      Use airport code {customIata}
+                    </p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      Track any worldwide Google Flights IATA code
+                    </p>
+                  </div>
+                  <span className="rounded-md bg-emerald-100 px-2 py-0.5 text-xs font-bold text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
+                    {customIata}
+                  </span>
+                </button>
+              )}
+              {filtered.map((airport) => (
+                <button
+                  key={airport.code}
+                  type="button"
+                  onClick={() => handleSelect(airport)}
+                  className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left hover:bg-blue-50 dark:hover:bg-navy-800 transition-colors"
+                >
+                  <div>
+                    <p className="text-sm font-semibold text-slate-900 dark:text-white">
+                      {airport.city}, {airport.country}
+                    </p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 truncate max-w-[200px]">
+                      {airport.name}
+                    </p>
+                  </div>
+                  <span className="rounded-md bg-blue-100 px-2 py-0.5 text-xs font-bold text-blue-700 dark:bg-blue-950 dark:text-blue-300">
+                    {airport.code}
+                  </span>
+                </button>
+              ))}
+            </>
           )}
         </div>
       )}
