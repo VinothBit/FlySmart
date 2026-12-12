@@ -63,3 +63,9 @@ class Config:
     SMTP_PASSWORD = os.getenv('SMTP_PASSWORD', '').strip()
     SMTP_FROM = os.getenv('SMTP_FROM', 'FlySmart Alerts <noreply@flysmart.example.com>').strip()
     SMTP_USE_TLS = _as_bool(os.getenv('SMTP_USE_TLS'), default=True)
+
+    # HTTPS Email Providers (Port 443 - works on Render Free Tier where SMTP ports are blocked)
+    BREVO_API_KEY = os.getenv('BREVO_API_KEY', '').strip()
+    RESEND_API_KEY = os.getenv('RESEND_API_KEY', '').strip()
+    EMAIL_WEBHOOK_URL = os.getenv('EMAIL_WEBHOOK_URL', '').strip()
+    EMAIL_WEBHOOK_SECRET = os.getenv('EMAIL_WEBHOOK_SECRET', '').strip()

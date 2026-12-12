@@ -453,3 +453,31 @@ def test_immediate_notification_when_created_or_updated_below_target(client, aut
     assert upd_payload['alert']['last_notified_type'] == 'TARGET_REACHED'
 
 
+def test_https_email_providers_for_cloud_deploy(monkeypatch):
+    monkeypatch.setattr(Config, 'SMTP_FROM', 'FlySmart Alerts <alerts@flysmart.test>')
+    monkeypatch.setattr(Config, 'BREVO_API_KEY', '')
+    monkeypatch.setattr(Config, 'RESEND_API_KEY', '')
+    monkeypatch.setattr(Config, 'EMAIL_WEBHOOK_URL', '')
+
+    ok_resp = MagicMock()
+    ok_resp.status_code = 200
+
+    # 1. Brevo HTTPS API
+    monkeypatch.setattr(Config, 'BREVO_API_KEY', 'brevo-key')
+    with patch('notifications.email_service.requests.post', return_value=ok_resp) as mock_post:
+        res = send_email_notification('traveler@example.com', 'Target Reached', 'Fare is ₹11,775')
+        assert res['sent'] is True
+        assert res['status'] == 'delivered'
+        assert mock_post.call_args.args[0] == 'https://api.brevo.com/v3/smtp/email'
+
+    # 2. Email Webhook (e.g. Google Apps Script Gmail Relay)
+    monkeypatch.setattr(Config, 'BREVO_API_KEY', '')
+    monkeypatch.setattr(Config, 'EMAIL_WEBHOOK_URL', 'https://script.google.com/macros/s/test/exec')
+    with patch('notifications.email_service.requests.post', return_value=ok_resp) as mock_post:
+        res = send_email_notification('traveler@example.com', 'Target Reached', 'Fare is ₹11,775')
+        assert res['sent'] is True
+        assert res['status'] == 'delivered'
+        assert mock_post.call_args.args[0] == 'https://script.google.com/macros/s/test/exec'
+
+
+

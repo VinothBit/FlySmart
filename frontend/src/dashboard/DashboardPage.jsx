@@ -136,6 +136,9 @@ export default function DashboardPage() {
   const priceDropsCount = notifications.filter((n) =>
     ['PRICE_DROP', 'TARGET_REACHED'].includes(n.notification_type)
   ).length;
+  const unreadInApp = notifications.filter(
+    (n) => !n.read_status && n.delivery_channel === 'in_app'
+  );
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 space-y-8">
@@ -209,6 +212,30 @@ export default function DashboardPage() {
       </div>
 
       {/* Quick Create Price Alert */}
+      {unreadInApp.length > 0 && (
+        <div className="rounded-2xl border border-emerald-200 bg-emerald-50/90 p-4 dark:border-emerald-900/60 dark:bg-emerald-950/30">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+            <span className="text-xs font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
+              Unread Fare Alerts ({unreadInApp.length})
+            </span>
+          </div>
+          <div className="space-y-2">
+            {unreadInApp.slice(0, 3).map((n) => (
+              <div key={n.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-white/80 px-3.5 py-2.5 dark:bg-navy-900/70">
+                <p className="text-sm font-medium text-slate-900 dark:text-slate-100">{n.message}</p>
+                <button
+                  type="button"
+                  onClick={() => handleMarkRead(n.id)}
+                  className="btn-secondary shrink-0 py-1 px-2.5 text-xs"
+                >
+                  <Check className="h-3.5 w-3.5" /> Dismiss
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       <div>
         <h2 className="mb-3 font-display text-lg font-bold text-navy-900 dark:text-white">
           Set a New Price Alert
