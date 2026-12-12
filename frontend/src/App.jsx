@@ -8,9 +8,6 @@ import ProtectedRoute from './components/ProtectedRoute';
 import LandingPage from './pages/LandingPage';
 import SearchResultsPage from './pages/SearchResultsPage';
 import FlightDetailsPage from './pages/FlightDetailsPage';
-import BookingPage from './pages/BookingPage';
-import BookingsPage from './pages/BookingsPage';
-import BookingDetailsPage from './pages/BookingDetailsPage';
 import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
 import ForgotPasswordPage from './pages/ForgotPasswordPage';
@@ -35,30 +32,6 @@ export default function App() {
                 <Route path="/forgot-password" element={<ForgotPasswordPage />} />
                 <Route path="/reset-password" element={<ResetPasswordPage />} />
 
-                <Route
-                  path="/book/:id"
-                  element={
-                    <ProtectedRoute>
-                      <BookingPage />
-                    </ProtectedRoute>
-                  }
-                />
-                <Route
-                  path="/bookings"
-                  element={
-                    <ProtectedRoute>
-                      <BookingsPage />
-                    </ProtectedRoute>
-                  }
-                />
-                <Route
-                  path="/bookings/:id"
-                  element={
-                    <ProtectedRoute>
-                      <BookingDetailsPage />
-                    </ProtectedRoute>
-                  }
-                />
                 <Route
                   path="/dashboard"
                   element={

@@ -7,7 +7,6 @@ import {
   Clock,
   Luggage,
   Plane,
-  RefreshCw,
   ShieldAlert,
 } from 'lucide-react';
 import { flightsApi } from '../services/api';
@@ -23,7 +22,6 @@ export default function FlightDetailsPage() {
 
   const [flight, setFlight] = useState(location.state?.flight || null);
   const [loading, setLoading] = useState(!location.state?.flight);
-  const [revalidating, setRevalidating] = useState(false);
   const [alertOpen, setAlertOpen] = useState(false);
 
   useEffect(() => {
@@ -41,34 +39,6 @@ export default function FlightDetailsPage() {
       })
       .finally(() => setLoading(false));
   }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const handleContinueToBooking = async () => {
-    if (!flight) return;
-    setRevalidating(true);
-    try {
-      const res = await flightsApi.revalidate({
-        provider_offer_id: flight.provider_offer_id,
-      });
-      if (!res.valid) {
-        addToast('This offer has expired or is no longer available. Please search again.', 'warning');
-        return;
-      }
-      const latestOffer = res.offer || flight;
-      if (res.price_changed) {
-        addToast(
-          `Fare updated during revalidation to ${formatCurrency(latestOffer.price, latestOffer.currency)}.`,
-          'info'
-        );
-      }
-      navigate(`/book/${encodeURIComponent(latestOffer.provider_offer_id)}`, {
-        state: { flight: latestOffer },
-      });
-    } catch (err) {
-      addToast(err.response?.data?.error || 'Offer revalidation failed.', 'error');
-    } finally {
-      setRevalidating(false);
-    }
-  };
 
   if (loading) {
     return (
@@ -250,32 +220,24 @@ export default function FlightDetailsPage() {
             <div className="mt-4 flex items-start gap-2 rounded-xl bg-blue-50 p-3 text-xs text-blue-800 dark:bg-blue-950/60 dark:text-blue-200">
               <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-blue-600" />
               <span>
-                FlySmart revalidates live offer availability &amp; fare before initiating booking.
+                Set a target fare on this route and receive instant Email, Telegram, and Dashboard notifications on price drops.
               </span>
             </div>
 
             <div className="mt-5 space-y-2.5">
               <button
                 type="button"
-                onClick={handleContinueToBooking}
-                disabled={revalidating}
+                onClick={() => setAlertOpen(true)}
                 className="btn-primary w-full py-3"
               >
-                {revalidating ? (
-                  <>
-                    <RefreshCw className="h-4 w-4 animate-spin" /> Revalidating Offer...
-                  </>
-                ) : (
-                  'Continue to Booking'
-                )}
+                <BellPlus className="h-4 w-4" /> Set Price Alert
               </button>
-
               <button
                 type="button"
-                onClick={() => setAlertOpen(true)}
+                onClick={() => navigate('/dashboard')}
                 className="btn-secondary w-full py-2.5"
               >
-                <BellPlus className="h-4 w-4 text-blue-600" /> Track This Flight Price
+                View My Alerts
               </button>
             </div>
           </div>

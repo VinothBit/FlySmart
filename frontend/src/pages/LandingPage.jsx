@@ -39,10 +39,10 @@ export default function LandingPage() {
           <div className="mx-auto max-w-3xl text-center">
             <span className="inline-flex items-center gap-2 rounded-full border border-blue-400/30 bg-blue-500/15 px-4 py-1.5 text-xs font-semibold text-blue-200 backdrop-blur-sm">
               <Sparkles className="h-3.5 w-3.5 text-sky-300" />
-              Intelligent Flight Booking &amp; Real-Time Price Tracking
+              Intelligent Flight Search &amp; Real-Time Price Alert Platform
             </span>
             <h1 className="mt-5 font-display text-4xl font-extrabold tracking-tight text-white sm:text-5xl lg:text-6xl">
-              Book Smarter.{' '}
+              Track Smarter.{' '}
               <span className="bg-gradient-to-r from-sky-300 to-blue-400 bg-clip-text text-transparent">
                 Never Overpay
               </span>{' '}
@@ -60,9 +60,9 @@ export default function LandingPage() {
           <div className="mt-8 grid grid-cols-2 gap-4 text-center sm:grid-cols-4">
             {[
               { label: 'Automated Fare Checks', value: '24/7' },
-              { label: 'Alert Channels', value: 'Telegram + Email' },
-              { label: 'Offer Revalidation', value: 'Real-time' },
-              { label: 'Payment Security', value: 'Razorpay HMAC' },
+              { label: 'Alert Channels', value: 'Email + Telegram' },
+              { label: 'Price History', value: 'Live Analytics' },
+              { label: 'Duplicate Guard', value: 'Smart Alerts' },
             ].map((stat) => (
               <div
                 key={stat.label}
@@ -240,7 +240,7 @@ export default function LandingPage() {
 
               <div className="mt-5 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
                 <span className="flex items-center gap-1.5">
-                  <ShieldCheck className="h-4 w-4 text-blue-500" /> Offer revalidated before checkout
+                  <ShieldCheck className="h-4 w-4 text-blue-500" /> Duplicate notification guard
                 </span>
                 <span className="flex items-center gap-1.5">
                   <Zap className="h-4 w-4 text-amber-500" /> Checked every 15m

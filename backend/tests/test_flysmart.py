@@ -67,7 +67,7 @@ def test_register_login_and_forgot_reset_password(client):
 
 def test_protected_endpoints_require_auth(client):
     assert client.get('/api/alerts').status_code == 401
-    assert client.get('/api/bookings').status_code == 401
+    assert client.get('/api/auth/me').status_code == 401
     assert client.get('/api/notifications').status_code == 401
     assert client.get('/api/admin/dashboard').status_code == 401
 
@@ -220,80 +220,55 @@ def test_telegram_and_smtp_email_dispatch_with_mocks(monkeypatch):
         mock_smtp_instance.sendmail.assert_called_once()
 
 
-def test_booking_workflow_and_api_error_handling(client, auth_headers):
+def test_notifications_read_status_and_offer_expiry(client, auth_headers):
     search_res = client.post(
         '/api/flights/search',
         json={'origin': 'BLR', 'destination': 'BOM', 'departure_date': '2027-02-10'},
     )
     offer = search_res.get_json()['offers'][0]
 
-    # Attempting to book without verified payment is rejected
-    unpaid = client.post(
-        '/api/bookings/create',
+    # Create alert and trigger an immediate price check that hits target
+    alert_res = client.post(
+        '/api/alerts',
         headers=auth_headers,
         json={
-            'provider_offer_id': offer['provider_offer_id'],
-            'passenger_details': [{'given_name': 'Ravi', 'family_name': 'Kumar'}],
+            'origin': 'BLR',
+            'destination': 'BOM',
+            'departure_date': '2027-02-10',
+            'target_price': float(offer['price']) + 500,
+            'current_price': float(offer['price']) + 1000,
+            'currency': 'INR',
         },
     )
-    assert unpaid.status_code == 402
+    assert alert_res.status_code == 201
+    alert_id = alert_res.get_json()['alert']['id']
 
-    # Create & verify mock Razorpay payment order
-    pay_order = client.post(
-        '/api/payments/create-order',
+    check_res = client.post(
+        f'/api/alerts/{alert_id}/check',
         headers=auth_headers,
-        json={'amount': offer['price'], 'currency': 'INR', 'offer_id': offer['provider_offer_id']},
+        json={'observed_price': float(offer['price'])},
     )
-    assert pay_order.status_code == 201
-    order_id = pay_order.get_json()['order_id']
+    assert check_res.status_code == 200
+    assert check_res.get_json()['notification_sent'] is True
 
-    verify_res = client.post(
-        '/api/payments/verify',
+    # Verify notifications can be listed and marked as read
+    notif_res = client.get('/api/notifications', headers=auth_headers)
+    assert notif_res.status_code == 200
+    notifications = notif_res.get_json()['notifications']
+    assert len(notifications) >= 1
+    assert notifications[0]['read_status'] is False
+
+    mark_res = client.put(
+        f"/api/notifications/{notifications[0]['id']}/read",
         headers=auth_headers,
-        json={
-            'razorpay_order_id': order_id,
-            'razorpay_payment_id': 'pay_mock_test_1',
-            'razorpay_signature': 'mock_signature',
-            'mode': 'mock',
-        },
     )
-    assert verify_res.status_code == 200
-    assert verify_res.get_json()['verified'] is True
+    assert mark_res.status_code == 200
+    assert mark_res.get_json()['notification']['read_status'] is True
 
-    # Create confirmed booking
-    book_res = client.post(
-        '/api/bookings/create',
-        headers=auth_headers,
-        json={
-            'provider_offer_id': offer['provider_offer_id'],
-            'passenger_details': [
-                {
-                    'title': 'mr',
-                    'given_name': 'Ravi',
-                    'family_name': 'Kumar',
-                    'email': 'ravi@example.com',
-                    'phone_number': '+919876543210',
-                }
-            ],
-            'payment_id': 'pay_mock_test_1',
-            'payment_order_id': order_id,
-        },
-    )
-    assert book_res.status_code == 201
-    booking = book_res.get_json()['booking']
-    assert booking['booking_status'] == 'confirmed'
-    assert booking['booking_reference'].startswith('FS')
+    mark_all_res = client.put('/api/notifications/read-all', headers=auth_headers)
+    assert mark_all_res.status_code == 200
 
-    # Cancel booking
-    cancel_res = client.post(
-        '/api/bookings/cancel',
-        headers=auth_headers,
-        json={'booking_id': booking['id']},
-    )
-    assert cancel_res.status_code == 200
-    assert cancel_res.get_json()['booking']['booking_status'] == 'cancelled'
-
-    # Expired offer cannot be booked
+    # Expired cached offer fails revalidation
     db = get_db()
     db.flights.update_one(
         {'provider_offer_id': offer['provider_offer_id']},

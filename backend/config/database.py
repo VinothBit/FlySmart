@@ -31,12 +31,10 @@ def init_db(app=None, force_mock=False):
 def _ensure_indexes(db):
     db.users.create_index([('email', ASCENDING)], unique=True)
     db.flights.create_index([('provider_offer_id', ASCENDING)], unique=True)
-    db.bookings.create_index([('user_id', ASCENDING), ('created_at', DESCENDING)])
     db.price_alerts.create_index([('user_id', ASCENDING), ('created_at', DESCENDING)])
     db.price_alerts.create_index([('alert_status', ASCENDING)])
     db.price_history.create_index([('alert_id', ASCENDING), ('recorded_at', ASCENDING)])
     db.notifications.create_index([('user_id', ASCENDING), ('created_at', DESCENDING)])
-    db.payments.create_index([('order_id', ASCENDING)])
     db.api_errors.create_index([('created_at', DESCENDING)])
 
 

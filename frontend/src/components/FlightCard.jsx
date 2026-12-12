@@ -86,24 +86,24 @@ export default function FlightCard({ flight, onTrackPrice, searchQuery = '' }) {
           </div>
 
           <div className="flex flex-col gap-2">
-            <Link
-              to={`/flights/${encodeURIComponent(flight.provider_offer_id)}${searchQuery ? `?${searchQuery}` : ''}`}
-              state={{ flight }}
-              className="btn-primary py-2 text-xs"
-            >
-              Select
-              <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
             {onTrackPrice && (
               <button
                 type="button"
                 onClick={() => onTrackPrice(flight)}
-                className="btn-secondary py-1.5 text-xs"
+                className="btn-primary py-2 text-xs"
               >
-                <BellPlus className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
+                <BellPlus className="h-3.5 w-3.5" />
                 Track Price
               </button>
             )}
+            <Link
+              to={`/flights/${encodeURIComponent(flight.provider_offer_id)}${searchQuery ? `?${searchQuery}` : ''}`}
+              state={{ flight }}
+              className="btn-secondary py-1.5 text-xs"
+            >
+              Details
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
           </div>
         </div>
       </div>

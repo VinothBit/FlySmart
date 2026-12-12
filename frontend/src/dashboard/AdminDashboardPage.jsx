@@ -3,7 +3,6 @@ import {
   Activity,
   AlertOctagon,
   Bell,
-  Briefcase,
   ShieldCheck,
   Users,
 } from 'lucide-react';
@@ -13,10 +12,9 @@ import { formatCurrency, formatDateTime } from '../utils/formatters';
 
 export default function AdminDashboardPage() {
   const { addToast } = useToast();
-  const [tab, setTab] = useState('users'); // users | bookings | alerts | notifications | errors
+  const [tab, setTab] = useState('users'); // users | alerts | notifications | errors
   const [stats, setStats] = useState(null);
   const [users, setUsers] = useState([]);
-  const [bookings, setBookings] = useState([]);
   const [alerts, setAlerts] = useState([]);
   const [notifications, setNotifications] = useState([]);
   const [errors, setErrors] = useState([]);
@@ -25,17 +23,15 @@ export default function AdminDashboardPage() {
   const loadAdminData = useCallback(async () => {
     setLoading(true);
     try {
-      const [dash, u, b, a, n, e] = await Promise.all([
+      const [dash, u, a, n, e] = await Promise.all([
         adminApi.getDashboard(),
         adminApi.getUsers(),
-        adminApi.getBookings(),
         adminApi.getAlerts(),
         adminApi.getNotifications(),
         adminApi.getErrors(),
       ]);
       setStats(dash.stats);
       setUsers(u.users || []);
-      setBookings(b.bookings || []);
       setAlerts(a.alerts || []);
       setNotifications(n.notifications || []);
       setErrors(e.errors || []);
@@ -77,10 +73,9 @@ export default function AdminDashboardPage() {
       </div>
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         {[
           { label: 'Users', value: stats?.total_users ?? 0, icon: Users },
-          { label: 'Bookings', value: stats?.total_bookings ?? 0, icon: Briefcase },
           { label: 'Active Alerts', value: stats?.active_alerts ?? 0, icon: Bell },
           { label: 'Notifications', value: stats?.total_notifications ?? 0, icon: Activity },
           { label: 'API Errors', value: stats?.api_errors ?? 0, icon: AlertOctagon },
@@ -104,7 +99,6 @@ export default function AdminDashboardPage() {
       <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-3 dark:border-navy-800">
         {[
           { key: 'users', label: `Users (${users.length})` },
-          { key: 'bookings', label: `Bookings (${bookings.length})` },
           { key: 'alerts', label: `Price Alerts (${alerts.length})` },
           { key: 'notifications', label: `Notifications (${notifications.length})` },
           { key: 'errors', label: `API Errors (${errors.length})` },
@@ -163,35 +157,6 @@ export default function AdminDashboardPage() {
                       {u.is_active !== false ? 'Suspend' : 'Activate'}
                     </button>
                   </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-
-        {tab === 'bookings' && (
-          <table className="w-full text-left text-sm">
-            <thead>
-              <tr className="border-b border-slate-100 text-xs uppercase text-slate-400 dark:border-navy-800">
-                <th className="py-3 px-3">Reference</th>
-                <th className="py-3 px-3">Route</th>
-                <th className="py-3 px-3">Amount</th>
-                <th className="py-3 px-3">Status</th>
-                <th className="py-3 px-3">Created</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-navy-800">
-              {bookings.map((b) => (
-                <tr key={b.id}>
-                  <td className="py-3 px-3 font-mono text-xs font-bold text-blue-600">
-                    {b.booking_reference}
-                  </td>
-                  <td className="py-3 px-3 font-semibold">
-                    {b.flight_details?.origin} &rarr; {b.flight_details?.destination}
-                  </td>
-                  <td className="py-3 px-3">{formatCurrency(b.total_amount, b.currency)}</td>
-                  <td className="py-3 px-3 uppercase text-xs font-bold">{b.booking_status}</td>
-                  <td className="py-3 px-3 text-xs text-slate-400">{formatDateTime(b.created_at)}</td>
                 </tr>
               ))}
             </tbody>

@@ -11,7 +11,6 @@ import {
   LogOut,
   LayoutDashboard,
   ShieldCheck,
-  Briefcase,
 } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
@@ -81,14 +80,9 @@ export default function Navbar() {
             Flights
           </NavLink>
           {isAuthenticated && (
-            <>
-              <NavLink to="/dashboard" className={navLinkClass}>
-                Price Alerts
-              </NavLink>
-              <NavLink to="/bookings" className={navLinkClass}>
-                My Bookings
-              </NavLink>
-            </>
+            <NavLink to="/dashboard" className={navLinkClass}>
+              Price Alerts
+            </NavLink>
           )}
           {isAdmin && (
             <NavLink to="/admin" className={navLinkClass}>
@@ -172,9 +166,6 @@ export default function Navbar() {
               <>
                 <Link to="/dashboard" onClick={() => setMobileOpen(false)} className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium hover:bg-slate-100 dark:hover:bg-navy-800">
                   <LayoutDashboard className="h-4 w-4 text-blue-600" /> Dashboard & Alerts
-                </Link>
-                <Link to="/bookings" onClick={() => setMobileOpen(false)} className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium hover:bg-slate-100 dark:hover:bg-navy-800">
-                  <Briefcase className="h-4 w-4 text-blue-600" /> My Bookings
                 </Link>
                 <Link to="/profile" onClick={() => setMobileOpen(false)} className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium hover:bg-slate-100 dark:hover:bg-navy-800">
                   <User className="h-4 w-4 text-blue-600" /> Profile

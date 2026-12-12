@@ -48,18 +48,6 @@ export const flightsApi = {
   revalidate: (payload) => api.post('/flights/revalidate', payload).then((r) => r.data),
 };
 
-export const bookingsApi = {
-  create: (payload) => api.post('/bookings/create', payload).then((r) => r.data),
-  list: () => api.get('/bookings').then((r) => r.data),
-  getById: (id) => api.get(`/bookings/${encodeURIComponent(id)}`).then((r) => r.data),
-  cancel: (payload) => api.post('/bookings/cancel', payload).then((r) => r.data),
-};
-
-export const paymentsApi = {
-  createOrder: (payload) => api.post('/payments/create-order', payload).then((r) => r.data),
-  verify: (payload) => api.post('/payments/verify', payload).then((r) => r.data),
-};
-
 export const alertsApi = {
   create: (payload) => api.post('/alerts', payload).then((r) => r.data),
   list: () => api.get('/alerts').then((r) => r.data),
@@ -80,7 +68,6 @@ export const adminApi = {
   getDashboard: () => api.get('/admin/dashboard').then((r) => r.data),
   getUsers: () => api.get('/admin/users').then((r) => r.data),
   updateUser: (id, payload) => api.put(`/admin/users/${encodeURIComponent(id)}`, payload).then((r) => r.data),
-  getBookings: () => api.get('/admin/bookings').then((r) => r.data),
   getAlerts: () => api.get('/admin/alerts').then((r) => r.data),
   getNotifications: () => api.get('/admin/notifications').then((r) => r.data),
   getErrors: () => api.get('/admin/errors').then((r) => r.data),

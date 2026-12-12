@@ -15,10 +15,8 @@ from price_tracker.scheduler import start_price_scheduler
 from routes.admin_routes import admin_bp
 from routes.alert_routes import alert_bp
 from routes.auth_routes import auth_bp
-from routes.booking_routes import booking_bp
 from routes.flight_routes import flight_bp
 from routes.notification_routes import notification_bp
-from routes.payment_routes import payment_bp
 
 logging.basicConfig(
     level=logging.INFO,
@@ -48,8 +46,6 @@ def create_app(test_config=None):
     # Register API blueprints
     app.register_blueprint(auth_bp)
     app.register_blueprint(flight_bp)
-    app.register_blueprint(booking_bp)
-    app.register_blueprint(payment_bp)
     app.register_blueprint(alert_bp)
     app.register_blueprint(notification_bp)
     app.register_blueprint(admin_bp)

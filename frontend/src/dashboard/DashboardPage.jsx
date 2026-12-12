@@ -4,15 +4,15 @@ import {
   Bell,
   BellOff,
   BellPlus,
-  Briefcase,
   Check,
+  CheckCircle2,
   Edit3,
   Plane,
   RefreshCw,
   Trash2,
   TrendingDown,
 } from 'lucide-react';
-import { alertsApi, bookingsApi, notificationsApi } from '../services/api';
+import { alertsApi, notificationsApi } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { formatCurrency, formatDateTime } from '../utils/formatters';
@@ -25,7 +25,6 @@ export default function DashboardPage() {
   const { addToast } = useToast();
 
   const [alerts, setAlerts] = useState([]);
-  const [bookings, setBookings] = useState([]);
   const [notifications, setNotifications] = useState([]);
   const [selectedAlert, setSelectedAlert] = useState(null);
   const [history, setHistory] = useState([]);
@@ -38,14 +37,12 @@ export default function DashboardPage() {
   const loadDashboard = useCallback(async () => {
     setLoading(true);
     try {
-      const [alertsRes, bookingsRes, notifRes] = await Promise.all([
+      const [alertsRes, notifRes] = await Promise.all([
         alertsApi.list(),
-        bookingsApi.list(),
         notificationsApi.list(),
       ]);
       const alertList = alertsRes.alerts || [];
       setAlerts(alertList);
-      setBookings(bookingsRes.bookings || []);
       setNotifications(notifRes.notifications || []);
       if (alertList.length > 0) {
         setSelectedAlert((prev) => alertList.find((a) => a.id === prev?.id) || alertList[0]);
@@ -133,10 +130,12 @@ export default function DashboardPage() {
   };
 
   const activeAlertsCount = alerts.filter((a) => a.alert_status === 'active').length;
+  const targetHitsCount = alerts.filter(
+    (a) => a.current_price !== null && Number(a.current_price) <= Number(a.target_price)
+  ).length;
   const priceDropsCount = notifications.filter((n) =>
     ['PRICE_DROP', 'TARGET_REACHED'].includes(n.notification_type)
   ).length;
-  const upcomingCount = bookings.filter((b) => b.booking_status === 'confirmed').length;
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 space-y-8">
@@ -147,7 +146,7 @@ export default function DashboardPage() {
             Welcome back, {user?.name || 'Traveler'}
           </h1>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            Monitor live fare drops, inspect price history, and manage your trips.
+            Monitor live fare drops, inspect price history, and manage your alert notifications.
           </p>
         </div>
         <button
@@ -166,9 +165,9 @@ export default function DashboardPage() {
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {[
           {
-            label: 'Total Bookings',
-            value: bookings.length,
-            icon: Briefcase,
+            label: 'Tracked Routes',
+            value: alerts.length,
+            icon: Plane,
             color: 'text-blue-600 bg-blue-50 dark:bg-blue-950/60 dark:text-blue-400',
           },
           {
@@ -178,15 +177,15 @@ export default function DashboardPage() {
             color: 'text-indigo-600 bg-indigo-50 dark:bg-indigo-950/60 dark:text-indigo-400',
           },
           {
-            label: 'Price Drops Detected',
-            value: priceDropsCount,
-            icon: TrendingDown,
+            label: 'Target Hits',
+            value: targetHitsCount,
+            icon: CheckCircle2,
             color: 'text-emerald-600 bg-emerald-50 dark:bg-emerald-950/60 dark:text-emerald-400',
           },
           {
-            label: 'Upcoming Journeys',
-            value: upcomingCount,
-            icon: Plane,
+            label: 'Alerts Dispatched',
+            value: priceDropsCount,
+            icon: TrendingDown,
             color: 'text-sky-600 bg-sky-50 dark:bg-sky-950/60 dark:text-sky-400',
           },
         ].map((stat) => (
@@ -360,7 +359,7 @@ export default function DashboardPage() {
                 to={`/search?origin=${selectedAlert.origin}&destination=${selectedAlert.destination}&departure_date=${selectedAlert.departure_date}`}
                 className="btn-secondary py-1.5 text-xs"
               >
-                Book Current Fare
+                Search Current Fares
               </Link>
             )}
           </div>

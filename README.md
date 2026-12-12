@@ -1,16 +1,16 @@
-# FlySmart — Flight Ticket Booking & Intelligent Price Alert Platform
+# FlySmart — Flight Fare Search & Intelligent Price Alert Platform
 
-FlySmart is a full-stack flight search, ticket booking, and automated fare-tracking platform built with **React + Vite + Tailwind CSS** on the frontend and **Python Flask + MongoDB + APScheduler / Celery** on the backend.
+FlySmart is a full-stack flight search, fare comparison, and automated price-alert notification platform built with **React + Vite + Tailwind CSS** on the frontend and **Python Flask + MongoDB + APScheduler / Celery** on the backend.
 
 ---
 
 ## Core Capabilities
 
 - **Flight Search & Comparison**: Search one-way or round-trip flights by IATA airport codes, dates, passengers, and cabin class; sort by cheapest/fastest/earliest and filter by stops, airlines, and price range. Supports live **Duffel API v2** when `DUFFEL_API_TOKEN` is set, with a clearly labeled **Mock Development Mode** fallback.
-- **Offer Revalidation & Verified Booking**: Revalidates flight offer availability and pricing before checkout. Integrates **Razorpay** order creation & HMAC-SHA256 verification (with sandbox/mock fallback when keys are absent). Bookings are only marked `confirmed` after provider confirmation.
+- **Flight Details & Offer Validation**: View segment-by-segment itineraries, baggage allowances, fare breakdowns, and refund policies, and revalidate offer availability via Duffel.
 - **Intelligent Price Alert Engine**: Track any route with a target fare. An **APScheduler** background job (plus optional **Celery + Redis** worker) periodically checks fares, stores timestamped `price_history` observations, detects `PRICE_DROP`, `TARGET_REACHED`, and `PRICE_INCREASE` events, and prevents duplicate notifications.
 - **Multi-Channel Notifications**: Dispatches alerts via **Telegram Bot API**, **SMTP Email**, and **In-App Notifications** with per-user preferences and read/unread tracking.
-- **User & Admin Dashboards**: Interactive Recharts price history charts, alert CRUD, booking management, and an RBAC-protected Admin Control Center for users, bookings, alerts, notifications, and API error logs.
+- **User & Admin Dashboards**: Interactive Recharts price history charts, alert CRUD, and an RBAC-protected Admin Control Center for users, active alerts, notifications, and API error logs.
 
 ---
 
@@ -21,7 +21,7 @@ FlySmart/ (workspace root)
 ├── frontend/
 │   ├── src/
 │   │   ├── components/       # Navbar, Footer, FlightSearchForm, FlightCard, PriceHistoryChart, PriceAlertModal
-│   │   ├── pages/            # Landing, SearchResults, FlightDetails, Booking, Bookings, Auth, Profile
+│   │   ├── pages/            # Landing, SearchResults, FlightDetails, Auth, Profile
 │   │   ├── dashboard/        # User DashboardPage & AdminDashboardPage
 │   │   ├── layouts/          # MainLayout
 │   │   ├── services/         # Axios API client & endpoint wrappers
@@ -34,10 +34,10 @@ FlySmart/ (workspace root)
 │   ├── config/               # Settings & MongoDB/mongomock connection
 │   ├── models/               # Serialization & schema/error helpers
 │   ├── middleware/           # JWT auth, RBAC, rate limiter, input validators
-│   ├── integrations/         # Duffel API v2 & Razorpay clients
+│   ├── integrations/         # Duffel API v2 client
 │   ├── price_tracker/        # Tracker service, APScheduler job, Celery tasks
 │   ├── notifications/        # Telegram Bot API, SMTP Email, alert dispatcher
-│   ├── controllers/          # Auth, Flight, Booking, Payment, Alert, Notification, Admin
+│   ├── controllers/          # Auth, Flight, Alert, Notification, Admin
 │   ├── routes/               # Flask Blueprints
 │   ├── services/             # Password hashing & optional admin seed helper
 │   ├── tests/                # Pytest test suite

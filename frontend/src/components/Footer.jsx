@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { Plane, ShieldCheck, BellRing, Mail } from 'lucide-react';
+import { Plane, TrendingDown, BellRing, Mail } from 'lucide-react';
 
 export default function Footer() {
   return (
@@ -16,7 +16,7 @@ export default function Footer() {
               </span>
             </Link>
             <p className="text-sm text-slate-500 dark:text-slate-400">
-              Intelligent flight search, verified booking flows, and real-time fare drop monitoring via Telegram, Email, and Web.
+              Intelligent flight search, fare comparison, and real-time price drop monitoring via Telegram, Email, and Web.
             </p>
           </div>
 
@@ -25,7 +25,6 @@ export default function Footer() {
             <ul className="mt-3 space-y-2 text-sm text-slate-600 dark:text-slate-300">
               <li><Link to="/search" className="hover:text-blue-600">Search Flights</Link></li>
               <li><Link to="/dashboard" className="hover:text-blue-600">Price Alerts</Link></li>
-              <li><Link to="/bookings" className="hover:text-blue-600">Manage Bookings</Link></li>
               <li><Link to="/profile" className="hover:text-blue-600">Notification Settings</Link></li>
             </ul>
           </div>
@@ -36,7 +35,7 @@ export default function Footer() {
               <li className="flex items-center gap-2"><Plane className="h-3.5 w-3.5 text-blue-500" /> Duffel Air API</li>
               <li className="flex items-center gap-2"><BellRing className="h-3.5 w-3.5 text-blue-500" /> Telegram Bot Alerts</li>
               <li className="flex items-center gap-2"><Mail className="h-3.5 w-3.5 text-blue-500" /> SMTP Email Digest</li>
-              <li className="flex items-center gap-2"><ShieldCheck className="h-3.5 w-3.5 text-blue-500" /> Razorpay Checkout</li>
+              <li className="flex items-center gap-2"><TrendingDown className="h-3.5 w-3.5 text-blue-500" /> Price History Analytics</li>
             </ul>
           </div>
 
