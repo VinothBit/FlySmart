@@ -67,7 +67,12 @@ export default function PriceAlertModal({ isOpen, onClose, flight, initialAlert 
           target_price: Number(targetPrice),
           notification_enabled: notificationEnabled,
         });
-        addToast('Price alert updated successfully.', 'success');
+        addToast(
+          result.notification_sent
+            ? result.notification_message || 'Target price reached! Notification sent.'
+            : 'Price alert updated successfully.',
+          'success'
+        );
       } else {
         const payload = {
           origin: origin.toUpperCase(),
@@ -82,7 +87,12 @@ export default function PriceAlertModal({ isOpen, onClose, flight, initialAlert 
           payload.current_price = Number(flight.price);
         }
         result = await alertsApi.create(payload);
-        addToast('Price alert created! We will notify you on fare changes.', 'success');
+        addToast(
+          result.notification_sent
+            ? result.notification_message || 'Target price reached! Notification sent.'
+            : 'Price alert created! We will notify you on fare changes.',
+          'success'
+        );
       }
       onSaved?.(result.alert);
       onClose();

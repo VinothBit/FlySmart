@@ -61,7 +61,12 @@ export default function QuickPriceAlertForm({ onCreated }) {
         currency: 'INR',
         notification_enabled: true,
       });
-      addToast('Price alert created! Live fare fetched and monitoring enabled.', 'success');
+      addToast(
+        res.notification_sent
+          ? res.notification_message || 'Target price reached! Notification sent.'
+          : 'Price alert created! Live fare fetched and monitoring enabled.',
+        'success'
+      );
       if (onCreated) {
         onCreated(res.alert);
       } else {
@@ -83,7 +88,7 @@ export default function QuickPriceAlertForm({ onCreated }) {
           Instant Fare Alert Setup
         </span>
         <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
-          Auto-checks live Duffel fares &amp; notifies via Email / Telegram
+          Auto-checks live Google Flights fares &amp; notifies via Email / Telegram
         </span>
       </div>
 

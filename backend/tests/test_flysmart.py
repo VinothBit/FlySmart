@@ -401,3 +401,55 @@ def test_google_flights_direct_parsing(monkeypatch):
         assert offer['departure_time'] == '2026-12-26T22:15:00'
         assert offer['is_mock'] is False
 
+
+def test_immediate_notification_when_created_or_updated_below_target(client, auth_headers):
+    # 1. Creating an alert whose current_price <= target_price immediately notifies
+    create_res = client.post(
+        '/api/alerts',
+        headers=auth_headers,
+        json={
+            'origin': 'MAA',
+            'destination': 'DEL',
+            'departure_date': '2026-12-26',
+            'target_price': 12500,
+            'current_price': 11775,
+            'currency': 'INR',
+        },
+    )
+    assert create_res.status_code == 201
+    payload = create_res.get_json()
+    assert payload['notification_sent'] is True
+    assert '11,775' in payload['notification_message']
+    assert payload['alert']['last_notified_type'] == 'TARGET_REACHED'
+
+    notifs = client.get('/api/notifications', headers=auth_headers).get_json()['notifications']
+    assert any(n['alert_id'] == payload['alert']['id'] and n['notification_type'] == 'TARGET_REACHED' for n in notifs)
+
+    # 2. Updating target_price above current_price on an unnotified alert also triggers immediately
+    create_above = client.post(
+        '/api/alerts',
+        headers=auth_headers,
+        json={
+            'origin': 'DEL',
+            'destination': 'BOM',
+            'departure_date': '2026-12-26',
+            'target_price': 5000,
+            'current_price': 7339,
+            'currency': 'INR',
+        },
+    )
+    assert create_above.status_code == 201
+    assert create_above.get_json()['notification_sent'] is False
+    alert_id2 = create_above.get_json()['alert']['id']
+
+    upd_res = client.put(
+        f'/api/alerts/{alert_id2}',
+        headers=auth_headers,
+        json={'target_price': 8000},
+    )
+    assert upd_res.status_code == 200
+    upd_payload = upd_res.get_json()
+    assert upd_payload['notification_sent'] is True
+    assert upd_payload['alert']['last_notified_type'] == 'TARGET_REACHED'
+
+

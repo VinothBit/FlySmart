@@ -4,7 +4,7 @@ from config.database import get_db
 from integrations.flight_provider import fetch_flight_offers
 from middleware.validators import validate_iata, validate_iso_date, validate_positive_number
 from models.schemas import serialize_doc, utc_now
-from price_tracker.tracker_service import check_single_alert
+from price_tracker.tracker_service import check_single_alert, maybe_notify_alert
 
 
 def create_alert():
@@ -85,6 +85,8 @@ def create_alert():
     alert_doc['_id'] = inserted.inserted_id
 
     # Seed initial price observation if current_price was supplied
+    notification_sent = False
+    notification_message = None
     if curr_val is not None:
         db.price_history.insert_one({
             'alert_id': str(inserted.inserted_id),
@@ -92,8 +94,26 @@ def create_alert():
             'currency': currency,
             'recorded_at': now,
         })
+        notification_type, notification_sent, notification_message = maybe_notify_alert(
+            db=db,
+            alert=alert_doc,
+            previous_price=curr_val,
+            new_price=curr_val,
+        )
+        if notification_sent:
+            alert_doc['last_notified_price'] = curr_val
+            alert_doc['last_notified_type'] = notification_type
+            db.price_alerts.update_one(
+                {'_id': inserted.inserted_id},
+                {'$set': {'last_notified_price': curr_val, 'last_notified_type': notification_type}},
+            )
 
-    return jsonify({'message': 'Price alert created.', 'alert': serialize_doc(alert_doc)}), 201
+    return jsonify({
+        'message': 'Price alert created.',
+        'alert': serialize_doc(alert_doc),
+        'notification_sent': notification_sent,
+        'notification_message': notification_message,
+    }), 201
 
 
 def list_alerts():
@@ -151,7 +171,30 @@ def update_alert(alert_id):
     db = get_db()
     db.price_alerts.update_one({'_id': alert['_id']}, {'$set': updates})
     updated = db.price_alerts.find_one({'_id': alert['_id']})
-    return jsonify({'message': 'Price alert updated.', 'alert': serialize_doc(updated)}), 200
+
+    notification_sent = False
+    notification_message = None
+    if updated and updated.get('current_price') is not None:
+        curr_val = float(updated['current_price'])
+        notification_type, notification_sent, notification_message = maybe_notify_alert(
+            db=db,
+            alert=updated,
+            previous_price=curr_val,
+            new_price=curr_val,
+        )
+        if notification_sent:
+            db.price_alerts.update_one(
+                {'_id': alert['_id']},
+                {'$set': {'last_notified_price': curr_val, 'last_notified_type': notification_type}},
+            )
+            updated = db.price_alerts.find_one({'_id': alert['_id']})
+
+    return jsonify({
+        'message': 'Price alert updated.',
+        'alert': serialize_doc(updated),
+        'notification_sent': notification_sent,
+        'notification_message': notification_message,
+    }), 200
 
 
 def delete_alert(alert_id):

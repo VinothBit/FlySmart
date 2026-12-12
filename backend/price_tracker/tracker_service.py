@@ -35,6 +35,44 @@ def _is_duplicate_notification(alert, notification_type, new_price):
     return False
 
 
+def maybe_notify_alert(db, alert, previous_price, new_price):
+    """Evaluate threshold/change rules and dispatch notifications when triggered."""
+    if new_price is None or not alert.get('notification_enabled', True):
+        return None, False, None
+    if alert.get('alert_status', 'active') != 'active':
+        return None, False, None
+
+    target_price = float(alert['target_price'])
+    notification_type = _determine_notification_type(
+        float(previous_price) if previous_price is not None else None,
+        float(new_price),
+        target_price,
+    )
+    if not notification_type:
+        return None, False, None
+
+    if _is_duplicate_notification(alert, notification_type, new_price):
+        return notification_type, False, None
+
+    try:
+        user = db.users.find_one({'_id': ObjectId(alert['user_id'])})
+    except Exception:
+        user = None
+
+    if not user:
+        return notification_type, False, None
+
+    dispatch_res = dispatch_alert_notifications(
+        db=db,
+        user=user,
+        alert=alert,
+        notification_type=notification_type,
+        previous_price=previous_price,
+        current_price=float(new_price),
+    )
+    return notification_type, True, dispatch_res['message']
+
+
 def check_single_alert(alert, observed_price_override=None, db=None):
     """Fetch updated fare for an alert, store price history, and trigger notifications if conditions match."""
     db = db or get_db()
@@ -74,7 +112,6 @@ def check_single_alert(alert, observed_price_override=None, db=None):
             return {'checked': False, 'error': str(exc)}
 
     previous_price = alert.get('current_price')
-    target_price = float(alert['target_price'])
 
     # Store timestamped price observation
     db.price_history.insert_one({
@@ -84,33 +121,12 @@ def check_single_alert(alert, observed_price_override=None, db=None):
         'recorded_at': now,
     })
 
-    notification_type = _determine_notification_type(
-        float(previous_price) if previous_price is not None else None,
-        new_price,
-        target_price,
+    notification_type, notification_sent, notification_message = maybe_notify_alert(
+        db=db,
+        alert=alert,
+        previous_price=previous_price,
+        new_price=new_price,
     )
-
-    notification_sent = False
-    notification_message = None
-
-    if notification_type and alert.get('notification_enabled', True):
-        if not _is_duplicate_notification(alert, notification_type, new_price):
-            try:
-                user = db.users.find_one({'_id': ObjectId(alert['user_id'])})
-            except Exception:
-                user = None
-
-            if user:
-                dispatch_res = dispatch_alert_notifications(
-                    db=db,
-                    user=user,
-                    alert=alert,
-                    notification_type=notification_type,
-                    previous_price=previous_price,
-                    current_price=new_price,
-                )
-                notification_sent = True
-                notification_message = dispatch_res['message']
 
     update_fields = {
         'previous_price': previous_price,
