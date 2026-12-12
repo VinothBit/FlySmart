@@ -2,7 +2,7 @@ import logging
 from bson import ObjectId
 from config.database import get_db
 from config.settings import Config
-from integrations.duffel_client import duffel_client
+from integrations.flight_provider import fetch_flight_offers, get_active_flight_mode
 from models.schemas import log_api_error, serialize_doc, utc_now
 from notifications.dispatcher import dispatch_alert_notifications
 
@@ -41,18 +41,19 @@ def check_single_alert(alert, observed_price_override=None, db=None):
     alert_id = alert['_id']
     now = utc_now()
 
+    cheapest_meta = {}
     if observed_price_override is not None:
         new_price = float(observed_price_override)
         currency = alert.get('currency', 'INR')
     else:
         try:
-            search_res = duffel_client.search_offers(
+            search_res = fetch_flight_offers(
                 origin=alert['origin'],
                 destination=alert['destination'],
                 departure_date=alert['departure_date'],
                 passengers=1,
                 cabin_class='economy',
-                price_jitter=not duffel_client.is_live_configured,
+                price_jitter=(get_active_flight_mode() == 'mock'),
             )
             offers = search_res.get('offers', [])
             if not offers:
@@ -60,6 +61,13 @@ def check_single_alert(alert, observed_price_override=None, db=None):
             cheapest = min(offers, key=lambda o: float(o['price']))
             new_price = float(cheapest['price'])
             currency = cheapest.get('currency', alert.get('currency', 'INR'))
+            cheapest_meta = {
+                'airline': cheapest.get('airline'),
+                'flight_number': cheapest.get('flight_number'),
+                'departure_time': cheapest.get('departure_time'),
+                'arrival_time': cheapest.get('arrival_time'),
+                'data_source': search_res.get('mode'),
+            }
         except Exception as exc:
             logger.error('Price check failed for alert %s: %s', alert_id, exc)
             log_api_error(db, 'price_tracker', str(exc), {'alert_id': str(alert_id)})
@@ -110,6 +118,9 @@ def check_single_alert(alert, observed_price_override=None, db=None):
         'currency': currency,
         'last_checked_at': now,
     }
+    for meta_key, meta_val in cheapest_meta.items():
+        if meta_val is not None:
+            update_fields[meta_key] = meta_val
     if notification_sent:
         update_fields['last_notified_price'] = new_price
         update_fields['last_notified_type'] = notification_type

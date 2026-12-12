@@ -31,7 +31,8 @@ class Config:
     MONGO_DB_NAME = os.getenv('MONGO_DB_NAME', 'flysmart').strip() or 'flysmart'
     USE_MOCK_DB = _as_bool(os.getenv('USE_MOCK_DB'), default=not bool(os.getenv('MONGO_URI', '').strip()))
 
-    # Duffel Flight API
+    # Real-Time Flight Fare APIs (SerpApi Google Flights priority, Duffel fallback)
+    SERPAPI_API_KEY = os.getenv('SERPAPI_API_KEY', '').strip()
     DUFFEL_API_TOKEN = os.getenv('DUFFEL_API_TOKEN', '').strip()
     DUFFEL_API_BASE_URL = os.getenv('DUFFEL_API_BASE_URL', 'https://api.duffel.com').rstrip('/')
     FLIGHT_DATA_MODE = os.getenv('FLIGHT_DATA_MODE', 'auto').strip().lower()

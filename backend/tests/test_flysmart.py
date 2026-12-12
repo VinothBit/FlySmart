@@ -292,3 +292,61 @@ def test_duffel_api_error_logged_and_visible_to_admin(client, auth_headers, admi
     assert len(errors) >= 1
     assert errors[0]['service'] in ('duffel_search', 'price_tracker')
 
+
+def test_serpapi_google_flights_realtime_parsing(monkeypatch):
+    from integrations.serpapi_flights_client import serpapi_client, _ROUTE_CACHE
+
+    _ROUTE_CACHE.clear()
+    monkeypatch.setattr(Config, 'SERPAPI_API_KEY', 'test_serp_key')
+    monkeypatch.setattr(Config, 'FLIGHT_DATA_MODE', 'auto')
+    monkeypatch.setattr(Config, 'DISPLAY_CURRENCY', 'INR')
+
+    fake_serp_json = {
+        'best_flights': [
+            {
+                'price': 4899,
+                'total_duration': 165,
+                'flights': [
+                    {
+                        'airline': 'IndiGo',
+                        'flight_number': '6E 2041',
+                        'departure_airport': {'id': 'MAA', 'time': '2026-12-26 06:15'},
+                        'arrival_airport': {'id': 'DEL', 'time': '2026-12-26 09:00'},
+                        'duration': 165,
+                    }
+                ],
+            }
+        ],
+        'other_flights': [
+            {
+                'price': 6120,
+                'total_duration': 170,
+                'flights': [
+                    {
+                        'airline': 'Air India',
+                        'flight_number': 'AI 539',
+                        'departure_airport': {'id': 'MAA', 'time': '2026-12-26 11:00'},
+                        'arrival_airport': {'id': 'DEL', 'time': '2026-12-26 13:50'},
+                        'duration': 170,
+                    }
+                ],
+            }
+        ],
+    }
+
+    mock_resp = MagicMock()
+    mock_resp.status_code = 200
+    mock_resp.json.return_value = fake_serp_json
+
+    with patch('integrations.serpapi_flights_client.requests.get', return_value=mock_resp) as mock_get:
+        result = serpapi_client.search_offers('MAA', 'DEL', '2026-12-26', use_cache=False)
+        mock_get.assert_called_once()
+        assert result['mode'] == 'google_flights'
+        assert len(result['offers']) == 2
+        cheapest = result['offers'][0]
+        assert cheapest['airline'] == 'IndiGo'
+        assert cheapest['flight_number'] == '6E 2041'
+        assert cheapest['price'] == 4899.0
+        assert cheapest['currency'] == 'INR'
+        assert cheapest['is_mock'] is False
+

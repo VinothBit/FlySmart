@@ -1,7 +1,7 @@
 from bson import ObjectId
 from flask import g, jsonify, request
 from config.database import get_db
-from integrations.duffel_client import duffel_client
+from integrations.flight_provider import fetch_flight_offers
 from middleware.validators import validate_iata, validate_iso_date, validate_positive_number
 from models.schemas import serialize_doc, utc_now
 from price_tracker.tracker_service import check_single_alert
@@ -31,9 +31,15 @@ def create_alert():
     now = utc_now()
     curr_val = float(current_price) if current_price is not None else None
 
+    airline = None
+    flight_number = None
+    departure_time = None
+    arrival_time = None
+    data_source = None
+
     if curr_val is None:
         try:
-            search_res = duffel_client.search_offers(
+            search_res = fetch_flight_offers(
                 origin=origin,
                 destination=destination,
                 departure_date=departure_date,
@@ -45,6 +51,11 @@ def create_alert():
                 cheapest = min(offers, key=lambda o: float(o['price']))
                 curr_val = float(cheapest['price'])
                 currency = cheapest.get('currency', currency)
+                airline = cheapest.get('airline')
+                flight_number = cheapest.get('flight_number')
+                departure_time = cheapest.get('departure_time')
+                arrival_time = cheapest.get('arrival_time')
+                data_source = search_res.get('mode')
         except Exception:
             curr_val = None
 
@@ -58,6 +69,11 @@ def create_alert():
         'current_price': curr_val,
         'previous_price': curr_val,
         'currency': currency,
+        'airline': airline,
+        'flight_number': flight_number,
+        'departure_time': departure_time,
+        'arrival_time': arrival_time,
+        'data_source': data_source,
         'alert_status': 'active' if notification_enabled else 'paused',
         'notification_enabled': notification_enabled,
         'last_checked_at': now if curr_val is not None else None,

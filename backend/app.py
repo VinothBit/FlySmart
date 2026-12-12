@@ -11,6 +11,7 @@ if _BACKEND_DIR not in sys.path:
 
 from config.database import init_db
 from config.settings import Config
+from integrations.flight_provider import get_active_flight_mode
 from price_tracker.scheduler import start_price_scheduler
 from routes.admin_routes import admin_bp
 from routes.alert_routes import alert_bp
@@ -62,7 +63,7 @@ def create_app(test_config=None):
         return jsonify({
             'status': 'ok',
             'service': 'flysmart-backend',
-            'flight_mode': 'duffel' if Config.DUFFEL_API_TOKEN and Config.FLIGHT_DATA_MODE != 'mock' else 'mock',
+            'flight_mode': get_active_flight_mode(),
             'db_mode': 'mongomock' if (Config.USE_MOCK_DB or not Config.MONGO_URI) else 'mongodb',
         }), 200
 

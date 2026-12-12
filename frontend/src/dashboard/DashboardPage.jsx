@@ -268,6 +268,12 @@ export default function DashboardPage() {
                           Depart: {alert.departure_date} &middot; Status:{' '}
                           <span className="capitalize font-semibold">{alert.alert_status}</span>
                         </p>
+                        {(alert.airline || alert.data_source) && (
+                          <p className="mt-0.5 text-[11px] text-slate-400">
+                            {alert.airline ? `${alert.airline}${alert.flight_number ? ` (${alert.flight_number})` : ''}` : ''}
+                            {alert.data_source ? ` · ${alert.data_source === 'google_flights' ? 'Live Google Flights' : alert.data_source}` : ''}
+                          </p>
+                        )}
                       </div>
 
                       <div className="text-right">
