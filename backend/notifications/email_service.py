@@ -11,13 +11,29 @@ from models.schemas import log_api_error
 logger = logging.getLogger(__name__)
 
 
-def _build_html_body(message):
+def _build_html_body(message, subject=''):
+    app_url = 'https://flysmart-web.onrender.com/dashboard'
+    if Config.CORS_ORIGINS:
+        for origin in Config.CORS_ORIGINS:
+            if origin.startswith('https://'):
+                app_url = f"{origin.rstrip('/')}/dashboard"
+                break
     return f"""
-        <div style="font-family:Inter,Arial,sans-serif;max-width:560px;margin:auto;padding:24px;border:1px solid #e2e8f0;border-radius:12px;">
-          <h2 style="color:#1d4ed8;margin-top:0;">FlySmart Fare Alert</h2>
-          <p style="font-size:15px;color:#0f172a;line-height:1.6;">{message}</p>
-          <hr style="border:none;border-top:1px solid #e2e8f0;margin:20px 0;" />
-          <p style="font-size:12px;color:#64748b;">Manage your alert preferences anytime inside your FlySmart Dashboard.</p>
+        <div style="background:#f8fafc;padding:24px 12px;font-family:Inter,Segoe UI,Arial,sans-serif;">
+          <div style="max-width:560px;margin:auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:14px;overflow:hidden;">
+            <div style="background:linear-gradient(135deg,#0f172a,#1d4ed8);padding:20px 24px;color:#ffffff;">
+              <p style="margin:0;font-size:12px;letter-spacing:1.2px;text-transform:uppercase;color:#93c5fd;font-weight:700;">FlySmart Fare Intelligence</p>
+              <h2 style="margin:6px 0 0;font-size:20px;font-weight:700;color:#ffffff;">{subject or 'Flight Price Alert'}</h2>
+            </div>
+            <div style="padding:24px;">
+              <div style="background:#eff6ff;border-left:4px solid #2563eb;border-radius:8px;padding:14px 16px;margin-bottom:20px;">
+                <p style="margin:0;font-size:15px;color:#0f172a;line-height:1.6;font-weight:500;">{message}</p>
+              </div>
+              <a href="{app_url}" style="display:inline-block;background:#2563eb;color:#ffffff;text-decoration:none;font-size:14px;font-weight:600;padding:11px 20px;border-radius:8px;">Open Price Alert Dashboard</a>
+              <hr style="border:none;border-top:1px solid #e2e8f0;margin:22px 0 14px;" />
+              <p style="margin:0;font-size:12px;color:#64748b;line-height:1.5;">You are receiving this automated notification because you set a live fare alert on FlySmart. Manage or pause alerts anytime from your dashboard.</p>
+            </div>
+          </div>
         </div>
         """
 
@@ -73,9 +89,11 @@ def _send_via_resend(to_email, subject, message, html_body):
 
 
 def _send_via_webhook(to_email, subject, message, html_body):
+    sender_name, _ = parseaddr(Config.SMTP_FROM)
     payload = {
         'to': to_email,
         'subject': subject,
+        'name': sender_name or 'FlySmart Alerts',
         'message': message,
         'html': html_body,
     }
@@ -91,7 +109,7 @@ def send_email_notification(to_email, subject, message):
     if not to_email:
         return {'sent': False, 'status': 'skipped', 'channel': 'email'}
 
-    html_body = _build_html_body(message)
+    html_body = _build_html_body(message, subject=subject)
 
     # Prefer HTTPS Port 443 email providers when configured (Render free tier blocks SMTP ports 25/465/587)
     https_providers = [
