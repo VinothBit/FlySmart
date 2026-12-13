@@ -103,7 +103,6 @@ def test_create_alert_auto_fetches_fare_and_rejects_same_route(client, auth_head
     assert alert['current_price'] > 0
     assert alert['airline']
     assert alert['flight_number']
-    assert alert['google_flights_url'].startswith('https://www.google.com/travel/flights?')
     assert len(alert['available_flights']) >= 1
     assert alert['offers_count'] >= len(alert['available_flights'])
 

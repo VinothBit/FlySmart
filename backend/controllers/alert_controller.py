@@ -2,7 +2,6 @@ from bson import ObjectId
 from flask import g, jsonify, request
 from config.database import get_db
 from integrations.flight_provider import fetch_flight_offers
-from integrations.google_flights_direct import google_flights_direct_client
 from middleware.validators import validate_iata, validate_iso_date, validate_positive_number
 from models.schemas import serialize_doc, utc_now
 from price_tracker.tracker_service import check_single_alert, extract_flight_metadata, maybe_notify_alert
@@ -40,9 +39,6 @@ def create_alert():
         'duration_minutes': None,
         'stops': None,
         'data_source': None,
-        'google_flights_url': google_flights_direct_client.build_google_flights_url(
-            origin, destination, departure_date, currency=currency
-        ),
         'available_flights': [],
         'offers_count': 0,
     }
