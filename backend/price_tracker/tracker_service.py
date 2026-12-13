@@ -73,6 +73,43 @@ def maybe_notify_alert(db, alert, previous_price, new_price):
     return notification_type, True, dispatch_res['message']
 
 
+def extract_flight_metadata(search_res, fallback_currency='INR'):
+    """Extract cheapest fare metadata and top live offers from a provider search response."""
+    offers = search_res.get('offers', [])
+    if not offers:
+        return None
+    sorted_offers = sorted(offers, key=lambda o: float(o['price']))
+    cheapest = sorted_offers[0]
+    top_offers = [
+        {
+            'airline': o.get('airline'),
+            'flight_number': o.get('flight_number'),
+            'departure_time': o.get('departure_time'),
+            'arrival_time': o.get('arrival_time'),
+            'duration_minutes': o.get('duration_minutes'),
+            'stops': o.get('stops'),
+            'price': float(o['price']),
+            'currency': o.get('currency', fallback_currency),
+        }
+        for o in sorted_offers[:8]
+    ]
+    return {
+        'price': float(cheapest['price']),
+        'currency': cheapest.get('currency', fallback_currency),
+        'meta': {
+            'airline': cheapest.get('airline'),
+            'flight_number': cheapest.get('flight_number'),
+            'departure_time': cheapest.get('departure_time'),
+            'arrival_time': cheapest.get('arrival_time'),
+            'duration_minutes': cheapest.get('duration_minutes'),
+            'stops': cheapest.get('stops'),
+            'data_source': search_res.get('mode'),
+            'available_flights': top_offers,
+            'offers_count': len(sorted_offers),
+        },
+    }
+
+
 def check_single_alert(alert, observed_price_override=None, db=None):
     """Fetch updated fare for an alert, store price history, and trigger notifications if conditions match."""
     db = db or get_db()
@@ -93,19 +130,15 @@ def check_single_alert(alert, observed_price_override=None, db=None):
                 cabin_class='economy',
                 price_jitter=(get_active_flight_mode() == 'mock'),
             )
-            offers = search_res.get('offers', [])
-            if not offers:
+            extracted = extract_flight_metadata(
+                search_res,
+                fallback_currency=alert.get('currency', 'INR'),
+            )
+            if not extracted:
                 return {'checked': False, 'reason': 'no_offers'}
-            cheapest = min(offers, key=lambda o: float(o['price']))
-            new_price = float(cheapest['price'])
-            currency = cheapest.get('currency', alert.get('currency', 'INR'))
-            cheapest_meta = {
-                'airline': cheapest.get('airline'),
-                'flight_number': cheapest.get('flight_number'),
-                'departure_time': cheapest.get('departure_time'),
-                'arrival_time': cheapest.get('arrival_time'),
-                'data_source': search_res.get('mode'),
-            }
+            new_price = extracted['price']
+            currency = extracted['currency']
+            cheapest_meta = extracted['meta']
         except Exception as exc:
             logger.error('Price check failed for alert %s: %s', alert_id, exc)
             log_api_error(db, 'price_tracker', str(exc), {'alert_id': str(alert_id)})
@@ -121,9 +154,14 @@ def check_single_alert(alert, observed_price_override=None, db=None):
         'recorded_at': now,
     })
 
+    effective_alert = {**alert}
+    for meta_key, meta_val in cheapest_meta.items():
+        if meta_val is not None:
+            effective_alert[meta_key] = meta_val
+
     notification_type, notification_sent, notification_message = maybe_notify_alert(
         db=db,
-        alert=alert,
+        alert=effective_alert,
         previous_price=previous_price,
         new_price=new_price,
     )

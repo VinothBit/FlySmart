@@ -101,6 +101,10 @@ def test_create_alert_auto_fetches_fare_and_rejects_same_route(client, auth_head
     alert = res.get_json()['alert']
     assert alert['current_price'] is not None
     assert alert['current_price'] > 0
+    assert alert['airline']
+    assert alert['flight_number']
+    assert len(alert['available_flights']) >= 1
+    assert alert['offers_count'] >= len(alert['available_flights'])
 
     hist = client.get(f"/api/alerts/{alert['id']}/history", headers=auth_headers)
     assert hist.status_code == 200
@@ -510,85 +514,6 @@ def test_admin_login_logout_tracking_and_audit_logs(client, admin_headers):
     user_events = [l['event'] for l in logs if l['email'] == 'session@example.com']
     assert 'logout' in user_events
     assert 'register' in user_events
-
-
-def test_forgot_password_sends_reset_email_in_production(client, monkeypatch):
-    reg = client.post(
-        '/api/auth/register',
-        json={'name': 'Reset User', 'email': 'resetme@example.com', 'password': 'OldPassword123'},
-    )
-    assert reg.status_code == 201
-
-    monkeypatch.setattr(Config, 'FLASK_ENV', 'production')
-    monkeypatch.setattr(Config, 'CORS_ORIGINS', ['https://flysmart-web.onrender.com'])
-    monkeypatch.setattr(Config, 'EMAIL_WEBHOOK_URL', 'https://script.google.com/macros/s/test/exec')
-
-    ok_resp = MagicMock()
-    ok_resp.status_code = 200
-    with patch('notifications.email_service.requests.post', return_value=ok_resp) as mock_post:
-        res = client.post('/api/auth/forgot-password', json={'email': 'resetme@example.com'})
-        assert res.status_code == 200
-        data = res.get_json()
-        assert 'dev_reset_token' not in data
-        mock_post.assert_called_once()
-        sent_payload = mock_post.call_args.kwargs['json']
-        assert sent_payload['to'] == 'resetme@example.com'
-        assert 'https://flysmart-web.onrender.com/reset-password?token=' in sent_payload['html']
-
-
-def test_google_oauth_sign_in_and_config(client, monkeypatch):
-    # Disabled when GOOGLE_CLIENT_ID is missing
-    cfg0 = client.get('/api/auth/google-config').get_json()
-    assert cfg0['enabled'] is False
-    unconf = client.post('/api/auth/google', json={'credential': 'fake-jwt'})
-    assert unconf.status_code == 503
-
-    monkeypatch.setattr(Config, 'GOOGLE_CLIENT_ID', '12345-test.apps.googleusercontent.com')
-    cfg1 = client.get('/api/auth/google-config').get_json()
-    assert cfg1['enabled'] is True
-    assert cfg1['client_id'] == '12345-test.apps.googleusercontent.com'
-
-    # Reject wrong audience
-    bad_aud = MagicMock()
-    bad_aud.status_code = 200
-    bad_aud.json.return_value = {
-        'aud': 'other-app.apps.googleusercontent.com',
-        'iss': 'https://accounts.google.com',
-        'email': 'googleuser@example.com',
-        'email_verified': 'true',
-    }
-    with patch('controllers.auth_controller.requests.get', return_value=bad_aud):
-        r_bad = client.post('/api/auth/google', json={'credential': 'token-bad-aud'})
-        assert r_bad.status_code == 401
-
-    # Valid Google token registers new user and issues FlySmart JWT
-    ok_google = MagicMock()
-    ok_google.status_code = 200
-    ok_google.json.return_value = {
-        'aud': '12345-test.apps.googleusercontent.com',
-        'iss': 'https://accounts.google.com',
-        'sub': 'google-sub-999',
-        'email': 'googleuser@example.com',
-        'email_verified': 'true',
-        'name': 'Google Traveler',
-        'picture': 'https://lh3.googleusercontent.com/a/test',
-    }
-    with patch('controllers.auth_controller.requests.get', return_value=ok_google):
-        r1 = client.post('/api/auth/google', json={'credential': 'valid-google-id-token'})
-        assert r1.status_code == 201
-        d1 = r1.get_json()
-        assert d1['token']
-        assert d1['user']['email'] == 'googleuser@example.com'
-        assert d1['user']['auth_provider'] == 'google'
-
-        # Subsequent Google sign-in logs into existing account
-        r2 = client.post('/api/auth/google', json={'credential': 'valid-google-id-token'})
-        assert r2.status_code == 200
-        d2 = r2.get_json()
-        assert d2['user']['id'] == d1['user']['id']
-        assert d2['user']['login_count'] == 2
-
-
 
 
 

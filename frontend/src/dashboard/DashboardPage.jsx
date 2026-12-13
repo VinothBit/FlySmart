@@ -15,7 +15,7 @@ import {
 import { alertsApi, notificationsApi } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
-import { formatCurrency, formatDateTime } from '../utils/formatters';
+import { formatCurrency, formatDateTime, formatDuration, formatTime } from '../utils/formatters';
 import PriceHistoryChart from '../components/PriceHistoryChart';
 import PriceAlertModal from '../components/PriceAlertModal';
 import QuickPriceAlertForm from '../components/QuickPriceAlertForm';
@@ -296,8 +296,12 @@ export default function DashboardPage() {
                           <span className="capitalize font-semibold">{alert.alert_status}</span>
                         </p>
                         {(alert.airline || alert.data_source) && (
-                          <p className="mt-0.5 text-[11px] text-slate-400">
-                            {alert.airline ? `${alert.airline}${alert.flight_number ? ` (${alert.flight_number})` : ''}` : ''}
+                          <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                            <span className="font-semibold text-slate-700 dark:text-slate-200">
+                              {alert.airline ? `${alert.airline}${alert.flight_number ? ` (${alert.flight_number})` : ''}` : ''}
+                            </span>
+                            {alert.departure_time ? ` · ${formatTime(alert.departure_time)} → ${formatTime(alert.arrival_time)}` : ''}
+                            {typeof alert.stops === 'number' ? ` · ${alert.stops === 0 ? 'Non-stop' : `${alert.stops} stop${alert.stops > 1 ? 's' : ''}`}` : ''}
                             {alert.data_source ? ` · ${alert.data_source === 'google_flights' ? 'Live Google Flights' : alert.data_source}` : ''}
                           </p>
                         )}
@@ -400,11 +404,84 @@ export default function DashboardPage() {
             )}
           </div>
 
+          {selectedAlert && (selectedAlert.airline || selectedAlert.flight_number) && (
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-blue-100 bg-blue-50/70 px-4 py-3 dark:border-navy-700 dark:bg-navy-800/70">
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400">
+                  Cheapest Live Flight
+                </p>
+                <p className="text-sm font-bold text-slate-900 dark:text-white">
+                  {selectedAlert.airline || 'Airline'}{' '}
+                  {selectedAlert.flight_number ? `(${selectedAlert.flight_number})` : ''}
+                </p>
+                <p className="text-xs text-slate-600 dark:text-slate-300">
+                  {selectedAlert.departure_time
+                    ? `${formatTime(selectedAlert.departure_time)} → ${formatTime(selectedAlert.arrival_time)}`
+                    : 'Schedule pending'}
+                  {selectedAlert.duration_minutes ? ` · ${formatDuration(selectedAlert.duration_minutes)}` : ''}
+                  {typeof selectedAlert.stops === 'number'
+                    ? ` · ${selectedAlert.stops === 0 ? 'Non-stop' : `${selectedAlert.stops} stop${selectedAlert.stops > 1 ? 's' : ''}`}`
+                    : ''}
+                </p>
+              </div>
+              <div className="text-right">
+                <p className="font-display text-lg font-extrabold text-blue-600 dark:text-blue-400">
+                  {formatCurrency(selectedAlert.current_price, selectedAlert.currency)}
+                </p>
+                <p className="text-[11px] text-slate-500">
+                  {selectedAlert.data_source === 'google_flights' ? 'Google Flights Live' : selectedAlert.data_source || 'Live Feed'}
+                </p>
+              </div>
+            </div>
+          )}
+
           <PriceHistoryChart
             history={history}
             targetPrice={selectedAlert?.target_price}
             currency={selectedAlert?.currency || 'INR'}
           />
+
+          {selectedAlert?.available_flights?.length > 0 && (
+            <div className="mt-5 border-t border-slate-100 pt-4 dark:border-navy-800">
+              <div className="mb-2.5 flex items-center justify-between">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  Live Google Flights Found ({selectedAlert.offers_count || selectedAlert.available_flights.length})
+                </h3>
+                <span className="text-[11px] text-slate-400">Sorted by lowest fare</span>
+              </div>
+              <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
+                {selectedAlert.available_flights.map((f, idx) => (
+                  <div
+                    key={`${f.flight_number || f.airline}-${idx}`}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50/80 px-3.5 py-2.5 dark:border-navy-700 dark:bg-navy-800/50"
+                  >
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm font-semibold text-slate-900 dark:text-white">
+                          {f.airline} {f.flight_number ? `(${f.flight_number})` : ''}
+                        </span>
+                        {idx === 0 && (
+                          <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
+                            Lowest
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        {f.departure_time ? `${formatTime(f.departure_time)} → ${formatTime(f.arrival_time)}` : '—'}
+                        {f.duration_minutes ? ` · ${formatDuration(f.duration_minutes)}` : ''}
+                        {typeof f.stops === 'number'
+                          ? ` · ${f.stops === 0 ? 'Non-stop' : `${f.stops} stop${f.stops > 1 ? 's' : ''}`}`
+                          : ''}
+                      </p>
+                    </div>
+                    <span className="font-display text-sm font-bold text-blue-600 dark:text-blue-400">
+                      {formatCurrency(f.price, f.currency || selectedAlert.currency)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       </div>
 
