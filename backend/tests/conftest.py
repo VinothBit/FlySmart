@@ -28,6 +28,7 @@ def _isolate_notification_config(monkeypatch):
     monkeypatch.setattr(Config, 'SMTP_USER', '')
     monkeypatch.setattr(Config, 'SMTP_PASSWORD', '')
     monkeypatch.setattr(Config, 'TELEGRAM_BOT_TOKEN', '')
+    monkeypatch.setattr(Config, 'GOOGLE_CLIENT_ID', '')
 
 
 @pytest.fixture()

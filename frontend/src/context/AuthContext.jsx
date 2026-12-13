@@ -67,6 +67,12 @@ export function AuthProvider({ children }) {
     return data;
   };
 
+  const loginWithGoogle = async (credential) => {
+    const data = await authApi.googleLogin(credential);
+    saveSession(data.token, data.user);
+    return data;
+  };
+
   const register = async (payload) => {
     const data = await authApi.register(payload);
     saveSession(data.token, data.user);
@@ -87,6 +93,7 @@ export function AuthProvider({ children }) {
         isAuthenticated: Boolean(token && user),
         isAdmin: user?.role === 'admin',
         login,
+        loginWithGoogle,
         register,
         logout,
         refreshProfile,

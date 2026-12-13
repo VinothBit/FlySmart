@@ -1,6 +1,7 @@
 import hashlib
 import secrets
 from datetime import timedelta
+import requests
 from bson import ObjectId
 from flask import g, jsonify, request
 from config.database import get_db
@@ -106,6 +107,10 @@ def login_user():
         return jsonify({'error': 'Account is suspended. Contact administrator.'}), 403
 
     stored_hash = user.get('password_hash', '')
+    if not stored_hash and user.get('auth_provider') == 'google':
+        return jsonify({
+            'error': 'This account uses Google Sign-In. Please click Continue with Google (or use Forgot Password to set a password).'
+        }), 401
     if not verify_password(password, stored_hash):
         return jsonify({'error': 'Invalid email or password.'}), 401
 
@@ -117,6 +122,101 @@ def login_user():
         'token': token,
         'user': serialize_user(updated_user),
     }), 200
+
+
+def get_google_config():
+    client_id = Config.GOOGLE_CLIENT_ID
+    return jsonify({'client_id': client_id, 'enabled': bool(client_id)}), 200
+
+
+def google_login_user():
+    if not Config.GOOGLE_CLIENT_ID:
+        return jsonify({'error': 'Google Sign-In is not configured on the server (GOOGLE_CLIENT_ID missing).'}), 503
+
+    data = request.get_json(silent=True) or {}
+    credential = (data.get('credential') or '').strip()
+    if not credential:
+        return jsonify({'error': 'Google ID token (credential) is required.'}), 400
+
+    try:
+        resp = requests.get(
+            'https://oauth2.googleapis.com/tokeninfo',
+            params={'id_token': credential},
+            timeout=10,
+        )
+    except Exception:
+        return jsonify({'error': 'Could not reach Google authentication service.'}), 502
+
+    if resp.status_code != 200:
+        return jsonify({'error': 'Invalid or expired Google credential.'}), 401
+
+    token_info = resp.json() or {}
+    if token_info.get('aud') != Config.GOOGLE_CLIENT_ID:
+        return jsonify({'error': 'Google credential audience mismatch.'}), 401
+    if token_info.get('iss') not in ('accounts.google.com', 'https://accounts.google.com'):
+        return jsonify({'error': 'Invalid Google token issuer.'}), 401
+    if str(token_info.get('email_verified', '')).lower() != 'true':
+        return jsonify({'error': 'Google email address must be verified.'}), 401
+
+    email = (token_info.get('email') or '').strip().lower()
+    if not validate_email(email):
+        return jsonify({'error': 'Google account did not provide a valid email.'}), 400
+
+    name = (token_info.get('name') or email.split('@')[0]).strip()
+    google_sub = (token_info.get('sub') or '').strip()
+    avatar_url = (token_info.get('picture') or '').strip()
+
+    db = get_db()
+    now = utc_now()
+    user = db.users.find_one({'email': email})
+
+    if user:
+        if user.get('is_active') is False:
+            return jsonify({'error': 'Account is suspended. Contact administrator.'}), 403
+        profile_updates = {'updated_at': now}
+        if google_sub and not user.get('google_sub'):
+            profile_updates['google_sub'] = google_sub
+        if avatar_url:
+            profile_updates['avatar_url'] = avatar_url
+        if not user.get('name') and name:
+            profile_updates['name'] = name
+        db.users.update_one({'_id': user['_id']}, {'$set': profile_updates})
+        _record_auth_event(db, user, 'login', now=now)
+        updated_user = db.users.find_one({'_id': user['_id']}) or user
+        token = create_access_token(user['_id'], role=user.get('role', 'user'))
+        return jsonify({
+            'message': 'Google sign-in successful.',
+            'token': token,
+            'user': serialize_user(updated_user),
+        }), 200
+
+    user_doc = {
+        'name': name,
+        'email': email,
+        'password_hash': '',
+        'phone': '',
+        'role': 'user',
+        'auth_provider': 'google',
+        'google_sub': google_sub,
+        'avatar_url': avatar_url,
+        'is_active': True,
+        'last_logout_at': None,
+        'notification_preferences': default_notification_preferences(),
+        'created_at': now,
+        'updated_at': now,
+    }
+    inserted = db.users.insert_one(user_doc)
+    user_doc['_id'] = inserted.inserted_id
+    db.users.update_one({'_id': inserted.inserted_id}, {'$set': {'user_id': str(inserted.inserted_id)}})
+    _record_auth_event(db, user_doc, 'register', now=now)
+    created_user = db.users.find_one({'_id': inserted.inserted_id}) or user_doc
+
+    token = create_access_token(inserted.inserted_id, role='user')
+    return jsonify({
+        'message': 'Google sign-in successful.',
+        'token': token,
+        'user': serialize_user(created_user),
+    }), 201
 
 
 def logout_user():

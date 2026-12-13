@@ -69,3 +69,6 @@ class Config:
     RESEND_API_KEY = os.getenv('RESEND_API_KEY', '').strip()
     EMAIL_WEBHOOK_URL = os.getenv('EMAIL_WEBHOOK_URL', '').strip()
     EMAIL_WEBHOOK_SECRET = os.getenv('EMAIL_WEBHOOK_SECRET', '').strip()
+
+    # Google OAuth 2.0 (Google Identity Services)
+    GOOGLE_CLIENT_ID = os.getenv('GOOGLE_CLIENT_ID', '').strip()

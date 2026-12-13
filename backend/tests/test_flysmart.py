@@ -536,6 +536,60 @@ def test_forgot_password_sends_reset_email_in_production(client, monkeypatch):
         assert 'https://flysmart-web.onrender.com/reset-password?token=' in sent_payload['html']
 
 
+def test_google_oauth_sign_in_and_config(client, monkeypatch):
+    # Disabled when GOOGLE_CLIENT_ID is missing
+    cfg0 = client.get('/api/auth/google-config').get_json()
+    assert cfg0['enabled'] is False
+    unconf = client.post('/api/auth/google', json={'credential': 'fake-jwt'})
+    assert unconf.status_code == 503
+
+    monkeypatch.setattr(Config, 'GOOGLE_CLIENT_ID', '12345-test.apps.googleusercontent.com')
+    cfg1 = client.get('/api/auth/google-config').get_json()
+    assert cfg1['enabled'] is True
+    assert cfg1['client_id'] == '12345-test.apps.googleusercontent.com'
+
+    # Reject wrong audience
+    bad_aud = MagicMock()
+    bad_aud.status_code = 200
+    bad_aud.json.return_value = {
+        'aud': 'other-app.apps.googleusercontent.com',
+        'iss': 'https://accounts.google.com',
+        'email': 'googleuser@example.com',
+        'email_verified': 'true',
+    }
+    with patch('controllers.auth_controller.requests.get', return_value=bad_aud):
+        r_bad = client.post('/api/auth/google', json={'credential': 'token-bad-aud'})
+        assert r_bad.status_code == 401
+
+    # Valid Google token registers new user and issues FlySmart JWT
+    ok_google = MagicMock()
+    ok_google.status_code = 200
+    ok_google.json.return_value = {
+        'aud': '12345-test.apps.googleusercontent.com',
+        'iss': 'https://accounts.google.com',
+        'sub': 'google-sub-999',
+        'email': 'googleuser@example.com',
+        'email_verified': 'true',
+        'name': 'Google Traveler',
+        'picture': 'https://lh3.googleusercontent.com/a/test',
+    }
+    with patch('controllers.auth_controller.requests.get', return_value=ok_google):
+        r1 = client.post('/api/auth/google', json={'credential': 'valid-google-id-token'})
+        assert r1.status_code == 201
+        d1 = r1.get_json()
+        assert d1['token']
+        assert d1['user']['email'] == 'googleuser@example.com'
+        assert d1['user']['auth_provider'] == 'google'
+
+        # Subsequent Google sign-in logs into existing account
+        r2 = client.post('/api/auth/google', json={'credential': 'valid-google-id-token'})
+        assert r2.status_code == 200
+        d2 = r2.get_json()
+        assert d2['user']['id'] == d1['user']['id']
+        assert d2['user']['login_count'] == 2
+
+
+
 
 
 

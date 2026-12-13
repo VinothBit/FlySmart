@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Lock, Mail, Plane } from 'lucide-react';
+import GoogleSignInButton from '../components/GoogleSignInButton';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 
@@ -42,7 +43,7 @@ export default function LoginPage() {
             Sign in to FlySmart
           </h1>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            Access your tracked routes, bookings, and price alerts
+            Access your tracked routes and live price alerts
           </p>
         </div>
 
@@ -93,6 +94,14 @@ export default function LoginPage() {
             {submitting ? 'Signing in...' : 'Sign In'}
           </button>
         </form>
+
+        <div className="my-5 flex items-center gap-3">
+          <div className="h-px flex-1 bg-slate-200 dark:bg-navy-700" />
+          <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">or</span>
+          <div className="h-px flex-1 bg-slate-200 dark:bg-navy-700" />
+        </div>
+
+        <GoogleSignInButton mode="login" redirectTo={redirectTo} />
 
         <p className="mt-6 text-center text-sm text-slate-500 dark:text-slate-400">
           New to FlySmart?{' '}
