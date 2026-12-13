@@ -11,15 +11,18 @@ from models.schemas import log_api_error
 logger = logging.getLogger(__name__)
 
 
-def _build_html_body(message, subject='', cta_url=None, cta_label=None):
+def _build_html_body(message, subject='', action_url=None):
     app_url = 'https://flysmart-web.onrender.com/dashboard'
     if Config.CORS_ORIGINS:
         for origin in Config.CORS_ORIGINS:
             if origin.startswith('https://'):
                 app_url = f"{origin.rstrip('/')}/dashboard"
                 break
-    button_url = cta_url or app_url
-    button_text = cta_label or 'Open Price Alert Dashboard'
+    flight_btn = (
+        f'<a href="{action_url}" style="display:inline-block;background:#0f766e;color:#ffffff;text-decoration:none;font-size:14px;font-weight:600;padding:11px 18px;border-radius:8px;margin-right:10px;margin-bottom:8px;">View on Google Flights</a>'
+        if action_url
+        else ''
+    )
     return f"""
         <div style="background:#f8fafc;padding:24px 12px;font-family:Inter,Segoe UI,Arial,sans-serif;">
           <div style="max-width:560px;margin:auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:14px;overflow:hidden;">
@@ -31,9 +34,11 @@ def _build_html_body(message, subject='', cta_url=None, cta_label=None):
               <div style="background:#eff6ff;border-left:4px solid #2563eb;border-radius:8px;padding:14px 16px;margin-bottom:20px;">
                 <p style="margin:0;font-size:15px;color:#0f172a;line-height:1.6;font-weight:500;">{message}</p>
               </div>
-              <a href="{button_url}" style="display:inline-block;background:#2563eb;color:#ffffff;text-decoration:none;font-size:14px;font-weight:600;padding:11px 20px;border-radius:8px;">{button_text}</a>
+              <div>
+                {flight_btn}<a href="{app_url}" style="display:inline-block;background:#2563eb;color:#ffffff;text-decoration:none;font-size:14px;font-weight:600;padding:11px 18px;border-radius:8px;">Open Dashboard</a>
+              </div>
               <hr style="border:none;border-top:1px solid #e2e8f0;margin:22px 0 14px;" />
-              <p style="margin:0;font-size:12px;color:#64748b;line-height:1.5;">You are receiving this automated notification from FlySmart.</p>
+              <p style="margin:0;font-size:12px;color:#64748b;line-height:1.5;">You are receiving this automated notification because you set a live fare alert on FlySmart. Manage or pause alerts anytime from your dashboard.</p>
             </div>
           </div>
         </div>
@@ -107,11 +112,12 @@ def _send_via_webhook(to_email, subject, message, html_body):
     return {'sent': True, 'status': 'delivered', 'channel': 'email'}
 
 
-def send_email_notification(to_email, subject, message, cta_url=None, cta_label=None):
+def send_email_notification(to_email, subject, message, action_url=None):
     if not to_email:
         return {'sent': False, 'status': 'skipped', 'channel': 'email'}
 
-    html_body = _build_html_body(message, subject=subject, cta_url=cta_url, cta_label=cta_label)
+    plain_message = f'{message}\n\nView on Google Flights: {action_url}' if action_url else message
+    html_body = _build_html_body(message, subject=subject, action_url=action_url)
 
     # Prefer HTTPS Port 443 email providers when configured (Render free tier blocks SMTP ports 25/465/587)
     https_providers = [
@@ -123,14 +129,14 @@ def send_email_notification(to_email, subject, message, cta_url=None, cta_label=
         if not enabled:
             continue
         try:
-            return sender_fn(to_email, subject, message, html_body)
+            return sender_fn(to_email, subject, plain_message, html_body)
         except Exception as exc:
             logger.warning('%s send failed: %s', service_name, exc)
             log_api_error(get_db(), service_name, str(exc), {'to': to_email})
             return {'sent': False, 'status': 'failed', 'error': str(exc), 'channel': 'email'}
 
     if not Config.SMTP_USER or not Config.SMTP_PASSWORD:
-        logger.info('[Email Mock] To=%s | Subject=%s | Body=%s', to_email, subject, message)
+        logger.info('[Email Mock] To=%s | Subject=%s | Body=%s', to_email, subject, plain_message)
         return {'sent': False, 'status': 'mock_logged', 'channel': 'email'}
 
     msg = MIMEMultipart('alternative')
@@ -138,7 +144,7 @@ def send_email_notification(to_email, subject, message, cta_url=None, cta_label=
     msg['From'] = Config.SMTP_FROM
     msg['To'] = to_email
 
-    text_part = MIMEText(message, 'plain', 'utf-8')
+    text_part = MIMEText(plain_message, 'plain', 'utf-8')
     html_part = MIMEText(html_body, 'html', 'utf-8')
     msg.attach(text_part)
     msg.attach(html_part)

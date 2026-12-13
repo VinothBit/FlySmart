@@ -1,5 +1,6 @@
 from bson import ObjectId
 from config.database import get_db
+from integrations.google_flights_direct import google_flights_direct_client
 from models.schemas import default_notification_preferences, utc_now
 from notifications.email_service import send_email_notification
 from notifications.telegram_service import send_telegram_message
@@ -155,6 +156,12 @@ def build_alert_message(notification_type, origin, destination, previous_price, 
 def dispatch_alert_notifications(db, user, alert, notification_type, previous_price, current_price):
     """Dispatch enabled notification channels and store in-app/delivery records."""
     currency = alert.get('currency', 'INR')
+    flight_url = alert.get('google_flights_url') or google_flights_direct_client.build_google_flights_url(
+        alert['origin'],
+        alert['destination'],
+        alert['departure_date'],
+        currency=currency,
+    )
     message = build_alert_message(
         notification_type=notification_type,
         origin=alert['origin'],
@@ -177,6 +184,7 @@ def dispatch_alert_notifications(db, user, alert, notification_type, previous_pr
             'alert_id': alert_id,
             'notification_type': notification_type,
             'message': message,
+            'google_flights_url': flight_url,
             'delivery_channel': 'in_app',
             'delivery_status': 'delivered',
             'read_status': False,
@@ -202,7 +210,7 @@ def dispatch_alert_notifications(db, user, alert, notification_type, previous_pr
 
     if prefs.get('email_enabled', True):
         subject = f"FlySmart Alert: {alert['origin']} → {alert['destination']} ({notification_type.replace('_', ' ').title()})"
-        email_res = send_email_notification(user.get('email'), subject, message)
+        email_res = send_email_notification(user.get('email'), subject, message, action_url=flight_url)
         doc = {
             'user_id': user_id,
             'alert_id': alert_id,

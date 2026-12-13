@@ -3,6 +3,7 @@ from bson import ObjectId
 from config.database import get_db
 from config.settings import Config
 from integrations.flight_provider import fetch_flight_offers, get_active_flight_mode
+from integrations.google_flights_direct import google_flights_direct_client
 from models.schemas import log_api_error, serialize_doc, utc_now
 from notifications.dispatcher import dispatch_alert_notifications
 
@@ -80,6 +81,15 @@ def extract_flight_metadata(search_res, fallback_currency='INR'):
         return None
     sorted_offers = sorted(offers, key=lambda o: float(o['price']))
     cheapest = sorted_offers[0]
+    curr = cheapest.get('currency', fallback_currency)
+    first_origin = cheapest.get('origin')
+    first_dest = cheapest.get('destination')
+    dep_date = cheapest.get('departure_date')
+    gf_url = (
+        google_flights_direct_client.build_google_flights_url(first_origin, first_dest, dep_date, currency=curr)
+        if first_origin and first_dest and dep_date
+        else None
+    )
     top_offers = [
         {
             'airline': o.get('airline'),
@@ -95,7 +105,7 @@ def extract_flight_metadata(search_res, fallback_currency='INR'):
     ]
     return {
         'price': float(cheapest['price']),
-        'currency': cheapest.get('currency', fallback_currency),
+        'currency': curr,
         'meta': {
             'airline': cheapest.get('airline'),
             'flight_number': cheapest.get('flight_number'),
@@ -104,6 +114,7 @@ def extract_flight_metadata(search_res, fallback_currency='INR'):
             'duration_minutes': cheapest.get('duration_minutes'),
             'stops': cheapest.get('stops'),
             'data_source': search_res.get('mode'),
+            'google_flights_url': gf_url,
             'available_flights': top_offers,
             'offers_count': len(sorted_offers),
         },
@@ -139,6 +150,10 @@ def check_single_alert(alert, observed_price_override=None, db=None):
             new_price = extracted['price']
             currency = extracted['currency']
             cheapest_meta = extracted['meta']
+            if not cheapest_meta.get('google_flights_url'):
+                cheapest_meta['google_flights_url'] = google_flights_direct_client.build_google_flights_url(
+                    alert['origin'], alert['destination'], alert['departure_date'], currency=currency
+                )
         except Exception as exc:
             logger.error('Price check failed for alert %s: %s', alert_id, exc)
             log_api_error(db, 'price_tracker', str(exc), {'alert_id': str(alert_id)})

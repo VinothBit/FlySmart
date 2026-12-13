@@ -3,6 +3,7 @@ import json
 import logging
 import re
 from datetime import datetime, timezone
+from urllib.parse import urlencode
 import requests
 from config.database import get_db
 from config.settings import Config
@@ -63,6 +64,25 @@ class GoogleFlightsDirectClient:
             passengers=[pb.ADULT],
         )
         return base64.b64encode(info.SerializeToString()).decode('utf-8')
+
+    def build_google_flights_url(
+        self,
+        origin,
+        destination,
+        departure_date,
+        return_date=None,
+        cabin_class='economy',
+        currency=None,
+    ):
+        tfs = self._build_tfs(
+            origin.upper(),
+            destination.upper(),
+            departure_date,
+            return_date,
+            cabin_class,
+        )
+        curr = (currency or Config.DISPLAY_CURRENCY or 'INR').upper()
+        return f"{self.url}?{urlencode({'tfs': tfs, 'hl': 'en', 'curr': curr})}"
 
     def search_offers(
         self,
