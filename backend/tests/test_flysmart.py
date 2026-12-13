@@ -103,8 +103,14 @@ def test_create_alert_auto_fetches_fare_and_rejects_same_route(client, auth_head
     assert alert['current_price'] > 0
     assert alert['airline']
     assert alert['flight_number']
+    assert not (alert.get('airline_url') or '').startswith('https://www.google.com')
     assert len(alert['available_flights']) >= 1
     assert alert['offers_count'] >= len(alert['available_flights'])
+
+    from integrations.airline_links import get_airline_url
+    assert get_airline_url('IndiGo', '6E 6797') == 'https://www.goindigo.in/'
+    assert get_airline_url('Air India', 'AI 2504') == 'https://www.airindia.com/'
+    assert get_airline_url('Akasa Air', 'QP 1345') == 'https://www.akasaair.com/'
 
     hist = client.get(f"/api/alerts/{alert['id']}/history", headers=auth_headers)
     assert hist.status_code == 200

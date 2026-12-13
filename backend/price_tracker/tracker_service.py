@@ -2,6 +2,7 @@ import logging
 from bson import ObjectId
 from config.database import get_db
 from config.settings import Config
+from integrations.airline_links import get_airline_url
 from integrations.flight_provider import fetch_flight_offers, get_active_flight_mode
 from models.schemas import log_api_error, serialize_doc, utc_now
 from notifications.dispatcher import dispatch_alert_notifications
@@ -90,6 +91,7 @@ def extract_flight_metadata(search_res, fallback_currency='INR'):
             'stops': o.get('stops'),
             'price': float(o['price']),
             'currency': o.get('currency', fallback_currency),
+            'airline_url': get_airline_url(o.get('airline'), o.get('flight_number')),
         }
         for o in sorted_offers[:8]
     ]
@@ -104,6 +106,7 @@ def extract_flight_metadata(search_res, fallback_currency='INR'):
             'duration_minutes': cheapest.get('duration_minutes'),
             'stops': cheapest.get('stops'),
             'data_source': search_res.get('mode'),
+            'airline_url': get_airline_url(cheapest.get('airline'), cheapest.get('flight_number')),
             'available_flights': top_offers,
             'offers_count': len(sorted_offers),
         },

@@ -39,6 +39,7 @@ def create_alert():
         'duration_minutes': None,
         'stops': None,
         'data_source': None,
+        'airline_url': None,
         'available_flights': [],
         'offers_count': 0,
     }
