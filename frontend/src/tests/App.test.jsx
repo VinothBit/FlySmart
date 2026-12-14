@@ -5,6 +5,8 @@ import { ThemeProvider } from '../context/ThemeContext';
 import { ToastProvider } from '../context/ToastContext';
 import { AuthProvider } from '../context/AuthContext';
 import LandingPage from '../pages/LandingPage';
+import LoginPage from '../pages/LoginPage';
+import RegisterPage from '../pages/RegisterPage';
 import QuickPriceAlertForm from '../components/QuickPriceAlertForm';
 import PriceAlertModal from '../components/PriceAlertModal';
 
@@ -46,5 +48,13 @@ describe('FlySmart Frontend Components', () => {
     renderWithProviders(<PriceAlertModal isOpen onClose={() => {}} />);
     expect(screen.getByText(/Track Flight Price/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Create Price Alert/i })).toBeInTheDocument();
+  });
+
+  it('renders LoginPage and RegisterPage without crashing', () => {
+    renderWithProviders(<LoginPage />);
+    expect(screen.getByText(/Sign in to FlySmart/i)).toBeInTheDocument();
+
+    renderWithProviders(<RegisterPage />);
+    expect(screen.getByText(/Create your FlySmart account/i)).toBeInTheDocument();
   });
 });
