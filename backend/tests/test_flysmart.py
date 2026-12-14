@@ -371,7 +371,25 @@ def test_google_flights_direct_parsing(monkeypatch):
     fake_payload = [
         None,
         None,
-        None,
+        [
+            [
+                [
+                    [
+                        'one-way',
+                        ['IndiGo'],
+                        [
+                            [
+                                None, None, None, 'MAA', 'Chennai', 'New Delhi', 'DEL', None,
+                                [9, 30], None, [12, 25], 175, None, None, None, None, None, None,
+                                None, None, [2026, 12, 26], [2026, 12, 26], ['6E', '2202', None, 'IndiGo'],
+                            ]
+                        ],
+                    ],
+                    [[None, 11085]],
+                ]
+            ],
+            [],
+        ],
         [
             [
                 [
@@ -402,8 +420,12 @@ def test_google_flights_direct_parsing(monkeypatch):
         res = google_flights_direct_client.search_offers('MAA', 'DEL', '2026-12-26', use_cache=False)
         mock_get.assert_called_once()
         assert res['mode'] == 'google_flights'
-        assert len(res['offers']) == 1
-        offer = res['offers'][0]
+        assert len(res['offers']) == 2
+        cheapest = res['offers'][0]
+        assert cheapest['airline'] == 'IndiGo'
+        assert cheapest['flight_number'] == '6E 2202'
+        assert cheapest['price'] == 11085.0
+        offer = res['offers'][1]
         assert offer['airline'] == 'Air India'
         assert offer['flight_number'] == 'AI 2504'
         assert offer['price'] == 11775.0

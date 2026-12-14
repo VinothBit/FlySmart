@@ -131,11 +131,13 @@ class GoogleFlightsDirectClient:
             raise last_exc
 
         buckets = []
-        if payload and len(payload) > 3 and isinstance(payload[3], list):
-            if len(payload[3]) > 0 and isinstance(payload[3][0], list):
-                buckets.extend(payload[3][0])
-            if len(payload[3]) > 1 and isinstance(payload[3][1], list):
-                buckets.extend(payload[3][1])
+        for idx_section in (2, 3):
+            if payload and len(payload) > idx_section and isinstance(payload[idx_section], list):
+                section = payload[idx_section]
+                if len(section) > 0 and isinstance(section[0], list):
+                    buckets.extend(section[0])
+                if len(section) > 1 and isinstance(section[1], list):
+                    buckets.extend(section[1])
 
         offers = []
         for idx, row in enumerate(buckets):
