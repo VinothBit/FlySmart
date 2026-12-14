@@ -8,9 +8,11 @@ export default function Footer() {
         <div className="grid grid-cols-1 gap-8 md:grid-cols-4">
           <div className="space-y-3">
             <Link to="/" className="flex items-center gap-2">
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-600 text-white">
-                <Plane className="h-4 w-4 -rotate-45" />
-              </div>
+              <img
+                src="/flysmart-logo.jpg"
+                alt="FlySmart logo"
+                className="h-9 w-9 rounded-xl object-cover shadow-sm"
+              />
               <span className="font-display text-lg font-extrabold text-navy-900 dark:text-white">
                 Fly<span className="text-blue-600 dark:text-blue-400">Smart</span>
               </span>

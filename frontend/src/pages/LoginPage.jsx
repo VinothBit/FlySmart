@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Lock, Mail, Plane } from 'lucide-react';
+import { Lock, Mail } from 'lucide-react';
 import GoogleSignInButton from '../components/GoogleSignInButton';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
@@ -36,9 +36,11 @@ export default function LoginPage() {
     <div className="flex min-h-[calc(100vh-140px)] items-center justify-center px-4 py-12">
       <div className="glass-card w-full max-w-md rounded-2xl p-8">
         <div className="text-center">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-600 text-white shadow-md">
-            <Plane className="h-6 w-6 -rotate-45" />
-          </div>
+          <img
+            src="/flysmart-logo.jpg"
+            alt="FlySmart logo"
+            className="mx-auto h-12 w-12 rounded-2xl object-cover shadow-md"
+          />
           <h1 className="mt-4 font-display text-2xl font-extrabold text-navy-900 dark:text-white">
             Sign in to FlySmart
           </h1>
