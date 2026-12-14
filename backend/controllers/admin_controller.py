@@ -1,3 +1,4 @@
+from collections import Counter
 from bson import ObjectId
 from flask import jsonify, request
 from config.database import get_db
@@ -11,6 +12,7 @@ def get_admin_dashboard():
         'online_users': db.users.count_documents({'is_online': True}),
         'total_logins': db.auth_logs.count_documents({'event': {'$in': ['login', 'register']}}),
         'total_logouts': db.auth_logs.count_documents({'event': 'logout'}),
+        'total_activities': db.user_activity.count_documents({}),
         'active_alerts': db.price_alerts.count_documents({'alert_status': 'active'}),
         'total_notifications': db.notifications.count_documents({}),
         'api_errors': db.api_errors.count_documents({}),
@@ -21,7 +23,16 @@ def get_admin_dashboard():
 def get_admin_users():
     db = get_db()
     users = list(db.users.find({}).sort('created_at', -1))
-    return jsonify({'users': [serialize_user(u) for u in users]}), 200
+    alert_counts = Counter(a.get('user_id') for a in db.price_alerts.find({}, {'user_id': 1}))
+    activity_counts = Counter(a.get('user_id') for a in db.user_activity.find({}, {'user_id': 1}))
+    enriched = []
+    for u in users:
+        data = serialize_user(u)
+        uid = data.get('id')
+        data['alerts_count'] = alert_counts.get(uid, 0)
+        data['activity_count'] = activity_counts.get(uid, 0)
+        enriched.append(data)
+    return jsonify({'users': enriched}), 200
 
 
 def update_admin_user(user_id):
@@ -51,7 +62,15 @@ def update_admin_user(user_id):
 def get_admin_alerts():
     db = get_db()
     docs = list(db.price_alerts.find({}).sort('created_at', -1).limit(200))
-    return jsonify({'alerts': [serialize_doc(d) for d in docs]}), 200
+    users_map = {str(u['_id']): u for u in db.users.find({}, {'name': 1, 'email': 1})}
+    alerts = []
+    for d in docs:
+        item = serialize_doc(d)
+        owner = users_map.get(item.get('user_id'))
+        item['user_name'] = owner.get('name', '') if owner else ''
+        item['user_email'] = owner.get('email', '') if owner else ''
+        alerts.append(item)
+    return jsonify({'alerts': alerts}), 200
 
 
 def get_admin_notifications():
@@ -70,3 +89,13 @@ def get_admin_auth_logs():
     db = get_db()
     docs = list(db.auth_logs.find({}).sort('created_at', -1).limit(200))
     return jsonify({'logs': [serialize_doc(d) for d in docs]}), 200
+
+
+def get_admin_activity():
+    db = get_db()
+    query = {}
+    user_id = (request.args.get('user_id') or '').strip()
+    if user_id:
+        query['user_id'] = user_id
+    docs = list(db.user_activity.find(query).sort('created_at', -1).limit(200))
+    return jsonify({'activities': [serialize_doc(d) for d in docs]}), 200

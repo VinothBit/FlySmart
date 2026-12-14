@@ -3,7 +3,7 @@ from flask import g, jsonify, request
 from config.database import get_db
 from integrations.flight_provider import fetch_flight_offers
 from middleware.validators import validate_iata, validate_iso_date, validate_positive_number
-from models.schemas import serialize_doc, utc_now
+from models.schemas import get_client_ip, log_user_activity, serialize_doc, utc_now
 from price_tracker.tracker_service import check_single_alert, extract_flight_metadata, maybe_notify_alert
 
 
@@ -106,6 +106,15 @@ def create_alert():
                 {'$set': {'last_notified_price': curr_val, 'last_notified_type': notification_type}},
             )
 
+    log_user_activity(
+        db=db,
+        user=getattr(g, 'current_user', None),
+        action='create_alert',
+        description=f"Created alert {origin} → {destination} ({departure_date}, target {currency} {int(round(float(target_price)))})",
+        metadata={'alert_id': str(inserted.inserted_id), 'origin': origin, 'destination': destination},
+        ip_address=get_client_ip(request),
+    )
+
     return jsonify({
         'message': 'Price alert created.',
         'alert': serialize_doc(alert_doc),
@@ -187,6 +196,15 @@ def update_alert(alert_id):
             )
             updated = db.price_alerts.find_one({'_id': alert['_id']})
 
+    log_user_activity(
+        db=db,
+        user=getattr(g, 'current_user', None),
+        action='update_alert',
+        description=f"Updated alert {alert['origin']} → {alert['destination']} ({', '.join(updates.keys())})",
+        metadata={'alert_id': str(alert['_id'])},
+        ip_address=get_client_ip(request),
+    )
+
     return jsonify({
         'message': 'Price alert updated.',
         'alert': serialize_doc(updated),
@@ -203,6 +221,14 @@ def delete_alert(alert_id):
     db = get_db()
     db.price_alerts.delete_one({'_id': alert['_id']})
     db.price_history.delete_many({'alert_id': str(alert['_id'])})
+    log_user_activity(
+        db=db,
+        user=getattr(g, 'current_user', None),
+        action='delete_alert',
+        description=f"Deleted alert {alert['origin']} → {alert['destination']} ({alert['departure_date']})",
+        metadata={'alert_id': str(alert['_id'])},
+        ip_address=get_client_ip(request),
+    )
     return jsonify({'message': 'Price alert deleted.'}), 200
 
 
@@ -223,4 +249,12 @@ def trigger_alert_check(alert_id):
     data = request.get_json(silent=True) or {}
     override = data.get('observed_price')
     res = check_single_alert(alert, observed_price_override=override)
+    log_user_activity(
+        db=get_db(),
+        user=getattr(g, 'current_user', None),
+        action='check_price',
+        description=f"Checked live price for {alert['origin']} → {alert['destination']} ({alert['departure_date']})",
+        metadata={'alert_id': str(alert['_id']), 'checked': res.get('checked')},
+        ip_address=get_client_ip(request),
+    )
     return jsonify(res), 200

@@ -36,8 +36,6 @@ api.interceptors.response.use(
 export const authApi = {
   register: (payload) => api.post('/auth/register', payload).then((r) => r.data),
   login: (payload) => api.post('/auth/login', payload).then((r) => r.data),
-  getGoogleConfig: () => api.get('/auth/google-config').then((r) => r.data),
-  googleLogin: (credential) => api.post('/auth/google', { credential }).then((r) => r.data),
   logout: () => api.post('/auth/logout').then((r) => r.data),
   forgotPassword: (payload) => api.post('/auth/forgot-password', payload).then((r) => r.data),
   resetPassword: (payload) => api.post('/auth/reset-password', payload).then((r) => r.data),
@@ -69,6 +67,8 @@ export const adminApi = {
   getNotifications: () => api.get('/admin/notifications').then((r) => r.data),
   getErrors: () => api.get('/admin/errors').then((r) => r.data),
   getAuthLogs: () => api.get('/admin/auth-logs').then((r) => r.data),
+  getActivity: (userId) =>
+    api.get('/admin/activity', { params: userId ? { user_id: userId } : {} }).then((r) => r.data),
 };
 
 export default api;

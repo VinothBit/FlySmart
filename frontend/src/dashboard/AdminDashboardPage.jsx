@@ -16,9 +16,11 @@ import { formatCurrency, formatDateTime } from '../utils/formatters';
 
 export default function AdminDashboardPage() {
   const { addToast } = useToast();
-  const [tab, setTab] = useState('users'); // users | auth_logs | alerts | notifications | errors
+  const [tab, setTab] = useState('users'); // users | activity | auth_logs | alerts | notifications | errors
   const [stats, setStats] = useState(null);
   const [users, setUsers] = useState([]);
+  const [activities, setActivities] = useState([]);
+  const [activityUserId, setActivityUserId] = useState('');
   const [authLogs, setAuthLogs] = useState([]);
   const [alerts, setAlerts] = useState([]);
   const [notifications, setNotifications] = useState([]);
@@ -28,9 +30,10 @@ export default function AdminDashboardPage() {
   const loadAdminData = useCallback(async () => {
     setLoading(true);
     try {
-      const [dash, u, logsRes, a, n, e] = await Promise.all([
+      const [dash, u, actRes, logsRes, a, n, e] = await Promise.all([
         adminApi.getDashboard(),
         adminApi.getUsers(),
+        adminApi.getActivity(activityUserId),
         adminApi.getAuthLogs(),
         adminApi.getAlerts(),
         adminApi.getNotifications(),
@@ -38,6 +41,7 @@ export default function AdminDashboardPage() {
       ]);
       setStats(dash.stats);
       setUsers(u.users || []);
+      setActivities(actRes.activities || []);
       setAuthLogs(logsRes.logs || []);
       setAlerts(a.alerts || []);
       setNotifications(n.notifications || []);
@@ -47,7 +51,7 @@ export default function AdminDashboardPage() {
     } finally {
       setLoading(false);
     }
-  }, [addToast]);
+  }, [addToast, activityUserId]);
 
   useEffect(() => {
     loadAdminData();
@@ -80,12 +84,13 @@ export default function AdminDashboardPage() {
       </div>
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-7">
         {[
           { label: 'Total Users', value: stats?.total_users ?? 0, icon: Users },
           { label: 'Logged In Now', value: stats?.online_users ?? 0, icon: UserCheck },
           { label: 'Total Logins', value: stats?.total_logins ?? 0, icon: LogIn },
           { label: 'Total Logouts', value: stats?.total_logouts ?? 0, icon: LogOut },
+          { label: 'Activities', value: stats?.total_activities ?? 0, icon: Activity },
           { label: 'Active Alerts', value: stats?.active_alerts ?? 0, icon: Bell },
           { label: 'API Errors', value: stats?.api_errors ?? 0, icon: AlertOctagon },
         ].map((item) => (
@@ -108,6 +113,7 @@ export default function AdminDashboardPage() {
       <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-3 dark:border-navy-800">
         {[
           { key: 'users', label: `Users (${users.length})` },
+          { key: 'activity', label: `User Activity (${activities.length})` },
           { key: 'auth_logs', label: `Login / Logout History (${authLogs.length})` },
           { key: 'alerts', label: `Price Alerts (${alerts.length})` },
           { key: 'notifications', label: `Notifications (${notifications.length})` },
@@ -138,6 +144,8 @@ export default function AdminDashboardPage() {
                 <th className="py-3 px-3">Role</th>
                 <th className="py-3 px-3">Session</th>
                 <th className="py-3 px-3">Logins</th>
+                <th className="py-3 px-3">Alerts</th>
+                <th className="py-3 px-3">Last Activity</th>
                 <th className="py-3 px-3">Last Login</th>
                 <th className="py-3 px-3">Last Logout</th>
                 <th className="py-3 px-3">Joined</th>
@@ -167,6 +175,15 @@ export default function AdminDashboardPage() {
                     </span>
                   </td>
                   <td className="py-3 px-3 font-semibold">{u.login_count ?? 0}</td>
+                  <td className="py-3 px-3 font-semibold">{u.alerts_count ?? 0}</td>
+                  <td className="py-3 px-3 max-w-[220px]">
+                    <p className="text-xs font-medium text-slate-700 dark:text-slate-200 truncate" title={u.last_action || ''}>
+                      {u.last_action || '—'}
+                    </p>
+                    <p className="text-[11px] text-slate-400 whitespace-nowrap">
+                      {formatDateTime(u.last_active_at || u.last_login_at)}
+                    </p>
+                  </td>
                   <td className="py-3 px-3 text-xs text-slate-500 whitespace-nowrap">
                     {formatDateTime(u.last_login_at)}
                   </td>
@@ -188,18 +205,114 @@ export default function AdminDashboardPage() {
                     </span>
                   </td>
                   <td className="py-3 px-3 text-right">
-                    <button
-                      type="button"
-                      onClick={() => toggleUserActive(u)}
-                      className="btn-secondary py-1 px-3 text-xs"
-                    >
-                      {u.is_active !== false ? 'Suspend' : 'Activate'}
-                    </button>
+                    <div className="inline-flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActivityUserId(u.id);
+                          setTab('activity');
+                        }}
+                        className="btn-secondary py-1 px-2.5 text-xs"
+                      >
+                        Activity
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => toggleUserActive(u)}
+                        className="btn-secondary py-1 px-3 text-xs"
+                      >
+                        {u.is_active !== false ? 'Suspend' : 'Activate'}
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
+        )}
+
+        {tab === 'activity' && (
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                Real-Time User Activity Feed
+              </p>
+              <div className="flex items-center gap-2">
+                <select
+                  value={activityUserId}
+                  onChange={(e) => setActivityUserId(e.target.value)}
+                  className="input-field py-1.5 text-xs w-56"
+                  aria-label="Filter activity by user"
+                >
+                  <option value="">All Users</option>
+                  {users.map((u) => (
+                    <option key={u.id} value={u.id}>
+                      {u.name} ({u.email})
+                    </option>
+                  ))}
+                </select>
+                {activityUserId && (
+                  <button
+                    type="button"
+                    onClick={() => setActivityUserId('')}
+                    className="btn-secondary py-1.5 px-3 text-xs"
+                  >
+                    Clear Filter
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <table className="w-full text-left text-sm">
+              <thead>
+                <tr className="border-b border-slate-100 text-xs uppercase text-slate-400 dark:border-navy-800">
+                  <th className="py-3 px-3">Action</th>
+                  <th className="py-3 px-3">User</th>
+                  <th className="py-3 px-3">Activity Details</th>
+                  <th className="py-3 px-3">IP Address</th>
+                  <th className="py-3 px-3">Time</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-navy-800">
+                {activities.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="py-6 text-center text-sm text-slate-500">
+                      No user activity recorded yet.
+                    </td>
+                  </tr>
+                ) : (
+                  activities.map((act) => (
+                    <tr key={act.id}>
+                      <td className="py-3 px-3">
+                        <span
+                          className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase ${
+                            act.action === 'delete_alert'
+                              ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300'
+                              : act.action === 'logout'
+                              ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
+                              : act.action === 'create_alert' || act.action === 'login'
+                              ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
+                              : 'bg-blue-100 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300'
+                          }`}
+                        >
+                          {act.action.replace(/_/g, ' ')}
+                        </span>
+                      </td>
+                      <td className="py-3 px-3">
+                        <p className="font-semibold text-slate-900 dark:text-white">{act.user_name || '—'}</p>
+                        <p className="text-xs text-slate-500">{act.user_email}</p>
+                      </td>
+                      <td className="py-3 px-3 text-slate-700 dark:text-slate-200">{act.description}</td>
+                      <td className="py-3 px-3 text-xs font-mono text-slate-500">{act.ip_address || '—'}</td>
+                      <td className="py-3 px-3 text-xs text-slate-500 whitespace-nowrap">
+                        {formatDateTime(act.created_at)}
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
         )}
 
         {tab === 'auth_logs' && (
@@ -261,6 +374,7 @@ export default function AdminDashboardPage() {
           <table className="w-full text-left text-sm">
             <thead>
               <tr className="border-b border-slate-100 text-xs uppercase text-slate-400 dark:border-navy-800">
+                <th className="py-3 px-3">User</th>
                 <th className="py-3 px-3">Route</th>
                 <th className="py-3 px-3">Depart Date</th>
                 <th className="py-3 px-3">Current</th>
@@ -271,6 +385,10 @@ export default function AdminDashboardPage() {
             <tbody className="divide-y divide-slate-100 dark:divide-navy-800">
               {alerts.map((a) => (
                 <tr key={a.id}>
+                  <td className="py-3 px-3">
+                    <p className="font-semibold text-slate-900 dark:text-white">{a.user_name || '—'}</p>
+                    <p className="text-xs text-slate-500">{a.user_email || a.user_id}</p>
+                  </td>
                   <td className="py-3 px-3 font-bold">
                     {a.origin} &rarr; {a.destination}
                   </td>

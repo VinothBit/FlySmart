@@ -1,7 +1,7 @@
 from bson import ObjectId
-from flask import g, jsonify
+from flask import g, jsonify, request
 from config.database import get_db
-from models.schemas import serialize_doc
+from models.schemas import get_client_ip, log_user_activity, serialize_doc
 
 
 def list_notifications():
@@ -26,6 +26,14 @@ def mark_notification_read(notification_id):
         return jsonify({'error': 'Unauthorized.'}), 403
 
     db.notifications.update_one({'_id': oid}, {'$set': {'read_status': True}})
+    log_user_activity(
+        db=db,
+        user=getattr(g, 'current_user', None),
+        action='read_notification',
+        description='Marked notification as read',
+        metadata={'notification_id': str(oid)},
+        ip_address=get_client_ip(request),
+    )
     updated = db.notifications.find_one({'_id': oid})
     return jsonify({'notification': serialize_doc(updated)}), 200
 
@@ -35,5 +43,12 @@ def mark_all_read():
     db.notifications.update_many(
         {'user_id': g.current_user_id, 'read_status': False},
         {'$set': {'read_status': True}},
+    )
+    log_user_activity(
+        db=db,
+        user=getattr(g, 'current_user', None),
+        action='read_all_notifications',
+        description='Marked all notifications as read',
+        ip_address=get_client_ip(request),
     )
     return jsonify({'message': 'All notifications marked as read.'}), 200

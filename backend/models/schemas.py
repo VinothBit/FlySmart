@@ -66,3 +66,36 @@ def log_api_error(db, service, message, details=None):
         })
     except Exception:
         pass
+
+
+def get_client_ip(req):
+    if not req:
+        return ''
+    return req.headers.get('X-Forwarded-For', req.remote_addr or '').split(',')[0].strip()
+
+
+def log_user_activity(db, user, action, description, metadata=None, ip_address='', now=None):
+    """Record a user activity event and update last_active_at/last_action on the user."""
+    if not user:
+        return
+    try:
+        ts = now or utc_now()
+        uid = str(user['_id']) if user.get('_id') else user.get('user_id', '')
+        db.user_activity.insert_one({
+            'user_id': uid,
+            'user_name': user.get('name', ''),
+            'user_email': user.get('email', ''),
+            'user_role': user.get('role', 'user'),
+            'action': action,
+            'description': description,
+            'metadata': metadata or {},
+            'ip_address': ip_address,
+            'created_at': ts,
+        })
+        if user.get('_id'):
+            db.users.update_one(
+                {'_id': user['_id']},
+                {'$set': {'last_active_at': ts, 'last_action': description, 'updated_at': ts}},
+            )
+    except Exception:
+        pass

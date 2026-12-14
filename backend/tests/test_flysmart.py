@@ -521,6 +521,25 @@ def test_admin_login_logout_tracking_and_audit_logs(client, admin_headers):
     assert 'logout' in user_events
     assert 'register' in user_events
 
+    # User creates & updates an alert and checks admin activity feed
+    al_res = client.post(
+        '/api/alerts',
+        headers=user_hdr,
+        json={'origin': 'MAA', 'destination': 'DEL', 'departure_date': '2026-12-26', 'target_price': 9000, 'current_price': 11000},
+    )
+    assert al_res.status_code == 201
+    act_res = client.get(f"/api/admin/activity?user_id={session_user['id']}", headers=admin_headers)
+    assert act_res.status_code == 200
+    actions = [a['action'] for a in act_res.get_json()['activities']]
+    assert 'create_alert' in actions
+    assert 'logout' in actions
+
+    users_after = client.get('/api/admin/users', headers=admin_headers).get_json()['users']
+    updated_session_user = next(u for u in users_after if u['email'] == 'session@example.com')
+    assert updated_session_user['alerts_count'] == 1
+    assert 'Created alert MAA' in updated_session_user['last_action']
+
+
 
 
 
