@@ -10,14 +10,18 @@ def utc_iso(dt=None):
     target = dt or utc_now()
     if isinstance(target, str):
         return target
-    return target.isoformat()
+    if target.tzinfo is None:
+        target = target.replace(tzinfo=timezone.utc)
+    return target.astimezone(timezone.utc).isoformat().replace('+00:00', 'Z')
 
 
 def _serialize_value(val):
     if isinstance(val, ObjectId):
         return str(val)
     if isinstance(val, datetime):
-        return val.isoformat()
+        if val.tzinfo is None:
+            val = val.replace(tzinfo=timezone.utc)
+        return val.astimezone(timezone.utc).isoformat().replace('+00:00', 'Z')
     if isinstance(val, dict):
         return serialize_doc(val)
     if isinstance(val, list):

@@ -9,6 +9,7 @@ import LoginPage from '../pages/LoginPage';
 import RegisterPage from '../pages/RegisterPage';
 import QuickPriceAlertForm from '../components/QuickPriceAlertForm';
 import PriceAlertModal from '../components/PriceAlertModal';
+import { formatDateTime, formatTime } from '../utils/formatters';
 
 function renderWithProviders(ui) {
   return render(
@@ -56,5 +57,12 @@ describe('FlySmart Frontend Components', () => {
 
     renderWithProviders(<RegisterPage />);
     expect(screen.getByText(/Create your FlySmart account/i)).toBeInTheDocument();
+  });
+
+  it('treats bare server ISO timestamps as UTC in formatDateTime while keeping flight local formatTime', () => {
+    expect(formatDateTime('2026-12-14T12:29:10.688000')).toBe(
+      formatDateTime('2026-12-14T12:29:10.688000Z')
+    );
+    expect(formatTime('2026-12-21T21:30:00')).toBe('21:30');
   });
 });

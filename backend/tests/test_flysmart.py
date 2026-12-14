@@ -639,7 +639,15 @@ def test_google_oauth_sign_in_and_config(client, monkeypatch):
         assert d2['user']['login_count'] == 2
 
 
+def test_serialize_doc_marks_utc_timestamps_with_z():
+    from datetime import datetime, timezone
+    from models.schemas import serialize_doc, utc_iso
 
+    naive_utc = datetime(2026, 12, 14, 12, 29, 10)
+    aware_utc = datetime(2026, 12, 14, 12, 29, 10, tzinfo=timezone.utc)
 
-
+    serialized = serialize_doc({'created_at': naive_utc, 'updated_at': aware_utc})
+    assert serialized['created_at'] == '2026-12-14T12:29:10Z'
+    assert serialized['updated_at'] == '2026-12-14T12:29:10Z'
+    assert utc_iso(naive_utc) == '2026-12-14T12:29:10Z'
 

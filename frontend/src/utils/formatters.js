@@ -36,9 +36,18 @@ export function formatDate(isoString) {
   return d.toLocaleDateString([], { day: '2-digit', month: 'short', year: 'numeric' });
 }
 
+function normalizeUtcIso(isoString) {
+  if (typeof isoString !== 'string') return isoString;
+  // Server timestamps from MongoDB without timezone suffix represent UTC
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?$/.test(isoString)) {
+    return `${isoString}Z`;
+  }
+  return isoString;
+}
+
 export function formatDateTime(isoString) {
   if (!isoString) return '—';
-  const d = new Date(isoString);
+  const d = new Date(normalizeUtcIso(isoString));
   if (Number.isNaN(d.getTime())) return isoString;
   return d.toLocaleString([], {
     day: '2-digit',
