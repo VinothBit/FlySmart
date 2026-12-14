@@ -52,7 +52,7 @@ export default function RegisterPage() {
       <div className="glass-card w-full max-w-md rounded-2xl p-8">
         <div className="text-center">
           <img
-            src="/flysmart-logo.jpg"
+            src="/flysmart-logo.png"
             alt="FlySmart logo"
             className="mx-auto h-12 w-12 rounded-2xl object-cover shadow-md"
           />

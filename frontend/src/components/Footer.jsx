@@ -9,7 +9,7 @@ export default function Footer() {
           <div className="space-y-3">
             <Link to="/" className="flex items-center gap-2">
               <img
-                src="/flysmart-logo.jpg"
+                src="/flysmart-logo.png"
                 alt="FlySmart logo"
                 className="h-9 w-9 rounded-xl object-cover shadow-sm"
               />
