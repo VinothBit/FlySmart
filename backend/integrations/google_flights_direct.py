@@ -2,6 +2,7 @@ import base64
 import json
 import logging
 import re
+import time
 from datetime import datetime, timezone
 import requests
 from config.database import get_db
@@ -89,32 +90,45 @@ class GoogleFlightsDirectClient:
                 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) '
                 'AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
             ),
+            'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
             'Accept-Language': 'en-US,en;q=0.9',
-            'Cookie': 'CONSENT=YES+cb; SOCS=CAI',
+            'Cookie': 'CONSENT=YES+cb; SOCS=CAESHAgBEhJnd3NfMjAyMzA4MTAtMF9SQzIaAmVuIAEaBgiA_LyaBg',
         }
         params = {'tfs': tfs, 'hl': 'en', 'curr': currency}
+        if currency == 'INR':
+            params['gl'] = 'in'
 
-        try:
-            resp = requests.get(self.url, params=params, headers=headers, timeout=20)
-            if resp.status_code >= 400:
-                raise RuntimeError(f'Google Flights HTTP {resp.status_code}')
-            match = _DS1_RE.search(resp.text)
-            if not match:
-                raise RuntimeError('Google Flights response missing ds:1 fare payload')
-            raw_js = match.group(1)
-            data_str = raw_js.split('data:', 1)[1].rsplit(',', 1)[0]
-            if data_str.endswith('errorHasStatus: true'):
-                raise RuntimeError('No flights found for this route/date')
-            payload = json.loads(data_str)
-        except Exception as exc:
-            logger.warning('Google Flights direct fetch failed: %s', exc)
+        payload = None
+        last_exc = None
+        for attempt in range(2):
+            try:
+                resp = requests.get(self.url, params=params, headers=headers, timeout=20)
+                if resp.status_code >= 400:
+                    raise RuntimeError(f'Google Flights HTTP {resp.status_code}')
+                match = _DS1_RE.search(resp.text)
+                if not match:
+                    raise RuntimeError('Google Flights response missing ds:1 fare payload')
+                raw_js = match.group(1)
+                data_str = raw_js.split('data:', 1)[1].rsplit(',', 1)[0]
+                if data_str.endswith('errorHasStatus: true'):
+                    raise RuntimeError('No flights found for this route/date')
+                payload = json.loads(data_str)
+                break
+            except Exception as exc:
+                last_exc = exc
+                if attempt == 0:
+                    time.sleep(0.6)
+                    continue
+
+        if payload is None and last_exc is not None:
+            logger.warning('Google Flights direct fetch failed: %s', last_exc)
             log_api_error(
                 get_db(),
                 'google_flights_direct',
-                str(exc),
+                str(last_exc),
                 {'origin': origin, 'destination': destination, 'departure_date': departure_date},
             )
-            raise
+            raise last_exc
 
         buckets = []
         if payload and len(payload) > 3 and isinstance(payload[3], list):
