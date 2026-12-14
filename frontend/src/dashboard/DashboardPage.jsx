@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom';
 import {
   Bell,
   BellOff,
-  BellPlus,
   Check,
   CheckCircle2,
   Edit3,
@@ -154,16 +153,6 @@ export default function DashboardPage() {
             Monitor live fare drops, inspect price history, and manage your alert notifications.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => {
-            setEditingAlert(null);
-            setModalOpen(true);
-          }}
-          className="btn-primary"
-        >
-          <BellPlus className="h-4 w-4" /> New Price Alert
-        </button>
       </div>
 
       {/* Stats Grid */}
