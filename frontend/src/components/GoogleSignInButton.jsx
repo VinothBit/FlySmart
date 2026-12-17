@@ -100,26 +100,24 @@ export default function GoogleSignInButton({ mode = 'login', redirectTo = '/dash
     };
   }, [clientId, theme, mode, redirectTo, loginWithGoogle, addToast, navigate]);
 
-  if (!checkedConfig) {
+  if (!checkedConfig || !clientId) {
     return null;
   }
 
-  if (!clientId) {
-    return (
-      <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50/80 px-4 py-3 text-center text-xs text-slate-500 dark:border-navy-700 dark:bg-navy-900/50 dark:text-slate-400">
-        Google Sign-In is ready — add <code className="font-mono font-semibold">GOOGLE_CLIENT_ID</code> in Render /{' '}
-        <code className="font-mono">.env</code> to enable the Google button.
-      </div>
-    );
-  }
-
   return (
-    <div className="space-y-2">
-      <div
-        ref={btnContainerRef}
-        className={`flex min-h-[44px] w-full items-center justify-center ${busy ? 'pointer-events-none opacity-60' : ''}`}
-      />
-      {busy && <p className="text-center text-xs text-slate-500">Signing in with Google...</p>}
-    </div>
+    <>
+      <div className="my-5 flex items-center gap-3">
+        <div className="h-px flex-1 bg-slate-200 dark:bg-navy-700" />
+        <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">or</span>
+        <div className="h-px flex-1 bg-slate-200 dark:bg-navy-700" />
+      </div>
+      <div className="space-y-2">
+        <div
+          ref={btnContainerRef}
+          className={`flex min-h-[44px] w-full items-center justify-center ${busy ? 'pointer-events-none opacity-60' : ''}`}
+        />
+        {busy && <p className="text-center text-xs text-slate-500">Signing in with Google...</p>}
+      </div>
+    </>
   );
 }

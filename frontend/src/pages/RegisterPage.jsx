@@ -154,12 +154,6 @@ export default function RegisterPage() {
           </button>
         </form>
 
-        <div className="my-5 flex items-center gap-3">
-          <div className="h-px flex-1 bg-slate-200 dark:bg-navy-700" />
-          <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">or</span>
-          <div className="h-px flex-1 bg-slate-200 dark:bg-navy-700" />
-        </div>
-
         <GoogleSignInButton mode="register" />
 
         <p className="mt-6 text-center text-sm text-slate-500 dark:text-slate-400">

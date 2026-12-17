@@ -168,12 +168,6 @@ export default function LoginPage() {
               </button>
             </form>
 
-            <div className="my-5 flex items-center gap-3">
-              <div className="h-px flex-1 bg-slate-200 dark:bg-navy-700" />
-              <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">or</span>
-              <div className="h-px flex-1 bg-slate-200 dark:bg-navy-700" />
-            </div>
-
             <GoogleSignInButton mode="login" redirectTo={redirectTo} />
           </>
         ) : (
@@ -199,12 +193,6 @@ export default function LoginPage() {
           New to FlySmart?{' '}
           <Link to="/register" className="font-semibold text-blue-600 hover:underline dark:text-blue-400">
             Create an account
-          </Link>
-        </p>
-        <p className="mt-3 text-center text-xs text-slate-400">
-          Administrator?{' '}
-          <Link to="/admin/login" className="font-semibold text-slate-600 hover:text-blue-600 dark:text-slate-300">
-            Open Admin Command Portal &rarr;
           </Link>
         </p>
       </div>

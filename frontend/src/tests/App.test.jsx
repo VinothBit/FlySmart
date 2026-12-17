@@ -79,9 +79,11 @@ describe('FlySmart Frontend Components', () => {
     expect(pwInput).toHaveAttribute('type', 'text');
   });
 
-  it('renders clean LoginPage without manual OTP checkbox', () => {
+  it('renders clean LoginPage without manual OTP checkbox, admin link, or Google hint', () => {
     renderWithProviders(<LoginPage />);
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Open Admin Command Portal/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/GOOGLE_CLIENT_ID/i)).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Sign In$/i })).toBeInTheDocument();
   });
 });
