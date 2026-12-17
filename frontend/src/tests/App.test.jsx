@@ -67,10 +67,11 @@ describe('FlySmart Frontend Components', () => {
     expect(formatTime('2026-12-21T21:30:00')).toBe('21:30');
   });
 
-  it('renders dedicated AdminLoginPage with password toggle and 2FA OTP option', () => {
+  it('renders dedicated AdminLoginPage with password toggle and clean form (no OTP checkbox)', () => {
     renderWithProviders(<AdminLoginPage />);
     expect(screen.getByText(/FlySmart Admin Command Portal/i)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Continue & Send 2FA OTP/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Authenticate Admin Access/i })).toBeInTheDocument();
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
 
     const pwInput = screen.getByLabelText(/Admin Password/i);
     expect(pwInput).toHaveAttribute('type', 'password');
@@ -78,10 +79,9 @@ describe('FlySmart Frontend Components', () => {
     expect(pwInput).toHaveAttribute('type', 'text');
   });
 
-  it('defaults Email OTP 2FA to enabled on standard LoginPage', () => {
+  it('renders clean LoginPage without manual OTP checkbox', () => {
     renderWithProviders(<LoginPage />);
-    const otpCheckbox = screen.getByRole('checkbox');
-    expect(otpCheckbox).toBeChecked();
-    expect(screen.getByRole('button', { name: /Continue & Send OTP/i })).toBeInTheDocument();
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Sign In$/i })).toBeInTheDocument();
   });
 });

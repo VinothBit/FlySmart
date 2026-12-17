@@ -162,11 +162,8 @@ def login_user():
         return jsonify({'error': 'Invalid email or password.'}), 401
 
     now = utc_now()
-    needs_otp = (
-        bool(data.get('require_otp', False))
-        or bool(user.get('two_factor_enabled', False))
-        or (user.get('role') == 'admin' and bool(user.get('admin_two_factor_enabled', False)))
-    )
+    is_admin_2fa = user.get('role') == 'admin' and user.get('admin_two_factor_enabled', True)
+    needs_otp = bool(user.get('two_factor_enabled', False)) or is_admin_2fa or bool(data.get('require_otp', False))
     if needs_otp:
         return _issue_email_otp(
             db=db,
@@ -550,7 +547,7 @@ def _complete_admin_login(db, user, now):
             'previous_login_at': utc_iso(prev_login_at) if prev_login_at else None,
             'cleared_failed_attempts': prev_failed,
             'ip_address': get_client_ip(request),
-            'two_factor_enabled': bool(updated_user.get('admin_two_factor_enabled', False)),
+            'two_factor_enabled': bool(updated_user.get('admin_two_factor_enabled', True)),
         },
     }), 200
 
@@ -585,7 +582,7 @@ def admin_login():
     if not stored_hash or not verify_password(password, stored_hash):
         return _record_admin_failure(db, user, 'admin_login_failed', now, 'Invalid administrator credentials.')
 
-    if bool(user.get('admin_two_factor_enabled')) or require_otp:
+    if user.get('admin_two_factor_enabled', True) or require_otp:
         return _issue_email_otp(
             db=db,
             user=user,

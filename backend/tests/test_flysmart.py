@@ -668,7 +668,16 @@ def test_advanced_admin_login_role_gate_2fa_and_lockout(client, auth_headers, ad
     assert sec.status_code == 200
     assert sec.get_json()['user']['admin_two_factor_enabled'] is True
 
-    # Step 1 admin login triggers OTP challenge without exposing hash
+    # Admin automatically triggers 2FA OTP on standard /api/auth/login with no extra flag
+    auto_norm = client.post(
+        '/api/auth/login',
+        json={'email': 'admin@example.com', 'password': 'AdminPass123!'},
+    )
+    assert auto_norm.status_code == 200
+    assert auto_norm.get_json()['requires_otp'] is True
+    assert auto_norm.get_json()['otp_expires_minutes'] == 2
+
+    # Step 1 admin portal login triggers OTP challenge automatically without exposing hash
     step1 = client.post(
         '/api/auth/admin/login',
         json={'email': 'admin@example.com', 'password': 'AdminPass123!'},
@@ -679,7 +688,15 @@ def test_advanced_admin_login_role_gate_2fa_and_lockout(client, auth_headers, ad
     assert s1_data['otp_expires_minutes'] == 2
     assert s1_data['dev_otp']
 
-    # Normal login with require_otp=True also issues 2-minute OTP and verifies via /api/auth/verify-otp
+    # Normal traveler logs straight in via /api/auth/login (no OTP required by default)
+    traveler_ok = client.post(
+        '/api/auth/login',
+        json={'email': 'traveler@example.com', 'password': 'Password123!'},
+    )
+    assert traveler_ok.status_code == 200
+    assert 'token' in traveler_ok.get_json()
+
+    # Optional 2FA OTP verification via /api/auth/verify-otp works when requested
     norm1 = client.post(
         '/api/auth/login',
         json={'email': 'traveler@example.com', 'password': 'Password123!', 'require_otp': True},

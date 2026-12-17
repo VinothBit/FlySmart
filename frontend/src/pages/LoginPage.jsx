@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Eye, EyeOff, KeyRound, Lock, Mail } from 'lucide-react';
+import { Eye, EyeOff, Lock, Mail } from 'lucide-react';
 import GoogleSignInButton from '../components/GoogleSignInButton';
 import OtpVerificationStep from '../components/OtpVerificationStep';
 import { useAuth } from '../context/AuthContext';
@@ -18,7 +18,6 @@ export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [requireOtp, setRequireOtp] = useState(true);
 
   const [otp, setOtp] = useState('');
   const [otpSecondsLeft, setOtpSecondsLeft] = useState(120);
@@ -45,7 +44,7 @@ export default function LoginPage() {
     e.preventDefault();
     setSubmitting(true);
     try {
-      const res = await login({ email, password, require_otp: requireOtp });
+      const res = await login({ email, password });
       if (res?.requires_otp) {
         setStep('otp');
         setOtp('');
@@ -78,7 +77,7 @@ export default function LoginPage() {
   const handleResendOtp = async () => {
     setResending(true);
     try {
-      const res = await authApi.login({ email, password, require_otp: true });
+      const res = await authApi.login({ email, password });
       if (res?.requires_otp) {
         setOtp('');
         setOtpSecondsLeft((res.otp_expires_minutes || 2) * 60);
@@ -164,21 +163,8 @@ export default function LoginPage() {
                 </div>
               </div>
 
-              <label className="flex cursor-pointer items-center justify-between rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 dark:border-navy-700 dark:bg-navy-900/60">
-                <span className="flex items-center gap-2 text-xs font-medium text-slate-600 dark:text-slate-300">
-                  <KeyRound className="h-4 w-4 text-blue-600 dark:text-blue-400" />
-                  Verify with Email OTP (2-min code)
-                </span>
-                <input
-                  type="checkbox"
-                  checked={requireOtp}
-                  onChange={(e) => setRequireOtp(e.target.checked)}
-                  className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
-                />
-              </label>
-
               <button type="submit" disabled={submitting} className="btn-primary w-full py-3">
-                {submitting ? 'Signing in...' : requireOtp ? 'Continue & Send OTP' : 'Sign In'}
+                {submitting ? 'Signing in...' : 'Sign In'}
               </button>
             </form>
 

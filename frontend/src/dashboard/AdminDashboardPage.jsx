@@ -71,8 +71,10 @@ export default function AdminDashboardPage() {
     }
   };
 
+  const isTwoFactorOn = user?.admin_two_factor_enabled ?? true;
+
   const toggleTwoFactor = async () => {
-    const nextVal = !user?.admin_two_factor_enabled;
+    const nextVal = !isTwoFactorOn;
     setToggling2FA(true);
     try {
       const res = await authApi.updateAdminSecurity({ two_factor_enabled: nextVal });
@@ -104,13 +106,13 @@ export default function AdminDashboardPage() {
             onClick={toggleTwoFactor}
             disabled={toggling2FA}
             className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold transition-colors ${
-              user?.admin_two_factor_enabled
+              isTwoFactorOn
                 ? 'border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
                 : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-100 dark:border-navy-700 dark:bg-navy-800 dark:text-slate-300'
             }`}
           >
             <KeyRound className="h-3.5 w-3.5" />
-            Admin 2FA OTP: {user?.admin_two_factor_enabled ? 'ON' : 'OFF'}
+            Admin 2FA OTP: {isTwoFactorOn ? 'ON' : 'OFF'}
           </button>
           <button type="button" onClick={loadAdminData} className="btn-secondary">
             Refresh Stats

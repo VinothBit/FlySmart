@@ -87,5 +87,13 @@ def admin_headers(client):
         json={'email': 'admin@example.com', 'password': 'AdminPass123!'},
     )
     assert res.status_code == 200
-    token = res.get_json()['token']
+    data = res.get_json()
+    if data.get('requires_otp'):
+        res = client.post(
+            '/api/auth/verify-otp',
+            json={'email': 'admin@example.com', 'otp': data['dev_otp']},
+        )
+        assert res.status_code == 200
+        data = res.get_json()
+    token = data['token']
     return {'Authorization': f'Bearer {token}'}
