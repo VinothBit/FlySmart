@@ -21,7 +21,7 @@ from services.password_service import hash_password, verify_password
 
 ADMIN_MAX_FAILED_ATTEMPTS = 5
 ADMIN_LOCKOUT_MINUTES = 15
-ADMIN_OTP_EXPIRES_MINUTES = 10
+OTP_EXPIRES_MINUTES = 2
 
 
 def _ensure_utc(dt):
@@ -161,11 +161,65 @@ def login_user():
     if not verify_password(password, stored_hash):
         return jsonify({'error': 'Invalid email or password.'}), 401
 
-    _record_auth_event(db, user, 'login')
+    now = utc_now()
+    needs_otp = (
+        bool(data.get('require_otp', False))
+        or bool(user.get('two_factor_enabled', False))
+        or (user.get('role') == 'admin' and bool(user.get('admin_two_factor_enabled', False)))
+    )
+    if needs_otp:
+        return _issue_email_otp(
+            db=db,
+            user=user,
+            now=now,
+            hash_field='login_otp_hash',
+            expires_field='login_otp_expires',
+            event_type='login_otp_sent',
+            subject='FlySmart Sign-In — Verification Code (OTP)',
+            portal_label='FlySmart Sign-In',
+        )
+
+    _record_auth_event(db, user, 'login', now=now)
     updated_user = db.users.find_one({'_id': user['_id']}) or user
     token = create_access_token(user['_id'], role=user.get('role', 'user'))
     return jsonify({
         'message': 'Login successful.',
+        'token': token,
+        'user': serialize_user(updated_user),
+    }), 200
+
+
+def verify_login_otp():
+    data = request.get_json(silent=True) or {}
+    email = (data.get('email') or '').strip().lower()
+    otp = (data.get('otp') or '').strip()
+
+    if not validate_email(email) or len(otp) != 6 or not otp.isdigit():
+        return jsonify({'error': 'Valid email and 6-digit verification code are required.'}), 400
+
+    db = get_db()
+    now = utc_now()
+    user = db.users.find_one({'email': email})
+    if not user:
+        return jsonify({'error': 'Invalid verification request.'}), 401
+
+    if user.get('is_active') is False:
+        return jsonify({'error': 'Account is suspended. Contact administrator.'}), 403
+
+    ok, err_msg = _verify_otp_fields(user, otp, now, 'login_otp_hash', 'login_otp_expires')
+    if not ok:
+        _record_auth_event(db, user, 'login_otp_failed', now=now, details=err_msg)
+        return jsonify({'error': err_msg}), 401
+
+    db.users.update_one(
+        {'_id': user['_id']},
+        {'$unset': {'login_otp_hash': '', 'login_otp_expires': ''}},
+    )
+    _record_auth_event(db, user, 'login', now=now)
+    updated_user = db.users.find_one({'_id': user['_id']}) or user
+    token = create_access_token(user['_id'], role=user.get('role', 'user'))
+    return jsonify({
+        'message': 'Login verified.',
         'token': token,
         'user': serialize_user(updated_user),
     }), 200
@@ -431,6 +485,53 @@ def _record_admin_failure(db, user, event_type, now, reason):
     }), 401
 
 
+def _issue_email_otp(db, user, now, hash_field, expires_field, event_type, subject, portal_label):
+    otp_code = f'{secrets.randbelow(1000000):06d}'
+    otp_hash = hashlib.sha256(otp_code.encode('utf-8')).hexdigest()
+    expires_at = now + timedelta(minutes=OTP_EXPIRES_MINUTES)
+    db.users.update_one(
+        {'_id': user['_id']},
+        {
+            '$set': {
+                hash_field: otp_hash,
+                expires_field: expires_at,
+                'failed_admin_attempts': 0,
+                'admin_locked_until': None,
+                'updated_at': now,
+            }
+        },
+    )
+    _record_auth_event(db, user, event_type, now=now)
+    send_email_notification(
+        to_email=user['email'],
+        subject=subject,
+        message=(
+            f"Your {portal_label} 6-digit verification code is: {otp_code}. "
+            f"This code expires in {OTP_EXPIRES_MINUTES} minutes. "
+            "If you did not attempt this sign-in, change your password immediately."
+        ),
+    )
+    payload = {
+        'requires_otp': True,
+        'email': user['email'],
+        'otp_expires_minutes': OTP_EXPIRES_MINUTES,
+        'message': f'Verification code sent to {user["email"]}.',
+    }
+    if Config.FLASK_ENV != 'production':
+        payload['dev_otp'] = otp_code
+    return jsonify(payload), 200
+
+
+def _verify_otp_fields(user, otp, now, hash_field, expires_field):
+    otp_hash = user.get(hash_field)
+    expires = _ensure_utc(user.get(expires_field))
+    if not otp_hash or not expires or expires < now:
+        return False, 'Verification code expired or missing. Please request a new code.'
+    if hashlib.sha256(otp.encode('utf-8')).hexdigest() != otp_hash:
+        return False, 'Invalid 2FA verification code.'
+    return True, ''
+
+
 def _complete_admin_login(db, user, now):
     prev_login_at = _ensure_utc(user.get('last_login_at'))
     prev_failed = int(user.get('failed_admin_attempts') or 0)
@@ -485,40 +586,16 @@ def admin_login():
         return _record_admin_failure(db, user, 'admin_login_failed', now, 'Invalid administrator credentials.')
 
     if bool(user.get('admin_two_factor_enabled')) or require_otp:
-        otp_code = f'{secrets.randbelow(1000000):06d}'
-        otp_hash = hashlib.sha256(otp_code.encode('utf-8')).hexdigest()
-        expires_at = now + timedelta(minutes=ADMIN_OTP_EXPIRES_MINUTES)
-        db.users.update_one(
-            {'_id': user['_id']},
-            {
-                '$set': {
-                    'admin_otp_hash': otp_hash,
-                    'admin_otp_expires': expires_at,
-                    'failed_admin_attempts': 0,
-                    'admin_locked_until': None,
-                    'updated_at': now,
-                }
-            },
-        )
-        _record_auth_event(db, user, 'admin_otp_sent', now=now)
-        send_email_notification(
-            to_email=user['email'],
+        return _issue_email_otp(
+            db=db,
+            user=user,
+            now=now,
+            hash_field='admin_otp_hash',
+            expires_field='admin_otp_expires',
+            event_type='admin_otp_sent',
             subject='FlySmart Admin Portal — Verification Code (2FA)',
-            message=(
-                f"Your FlySmart Admin Portal 6-digit verification code is: {otp_code}. "
-                f"This code expires in {ADMIN_OTP_EXPIRES_MINUTES} minutes. "
-                "If you did not attempt this sign-in, change your password immediately."
-            ),
+            portal_label='FlySmart Admin Portal',
         )
-        payload = {
-            'requires_otp': True,
-            'email': user['email'],
-            'otp_expires_minutes': ADMIN_OTP_EXPIRES_MINUTES,
-            'message': f'Verification code sent to {user["email"]}.',
-        }
-        if Config.FLASK_ENV != 'production':
-            payload['dev_otp'] = otp_code
-        return jsonify(payload), 200
 
     return _complete_admin_login(db, user, now)
 
@@ -544,13 +621,11 @@ def admin_verify_otp():
     if locked_resp:
         return locked_resp
 
-    otp_hash = user.get('admin_otp_hash')
-    expires = _ensure_utc(user.get('admin_otp_expires'))
-    if not otp_hash or not expires or expires < now:
-        return jsonify({'error': 'Verification code expired or missing. Please request a new code.'}), 401
-
-    if hashlib.sha256(otp.encode('utf-8')).hexdigest() != otp_hash:
-        return _record_admin_failure(db, user, 'admin_otp_failed', now, 'Invalid 2FA verification code.')
+    ok, err_msg = _verify_otp_fields(user, otp, now, 'admin_otp_hash', 'admin_otp_expires')
+    if not ok:
+        if 'expired' in err_msg.lower():
+            return jsonify({'error': err_msg}), 401
+        return _record_admin_failure(db, user, 'admin_otp_failed', now, err_msg)
 
     return _complete_admin_login(db, user, now)
 

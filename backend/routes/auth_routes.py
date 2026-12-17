@@ -12,6 +12,7 @@ from controllers.auth_controller import (
     reset_password,
     update_admin_security,
     update_profile,
+    verify_login_otp,
 )
 from middleware.auth_middleware import admin_required, jwt_required
 from middleware.rate_limiter import rate_limit
@@ -20,6 +21,7 @@ auth_bp = Blueprint('auth', __name__, url_prefix='/api/auth')
 
 auth_bp.post('/register')(rate_limit(30)(register_user))
 auth_bp.post('/login')(rate_limit(40)(login_user))
+auth_bp.post('/verify-otp')(rate_limit(20)(verify_login_otp))
 auth_bp.post('/admin/login')(rate_limit(20)(admin_login))
 auth_bp.post('/admin/verify-otp')(rate_limit(20)(admin_verify_otp))
 auth_bp.put('/admin/security')(jwt_required(admin_required(update_admin_security)))

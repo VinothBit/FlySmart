@@ -379,7 +379,7 @@ export default function AdminDashboardPage() {
                           log.event.includes('denied') ||
                           log.event.includes('lockout')
                             ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300'
-                            : log.event === 'admin_otp_sent'
+                            : log.event === 'admin_otp_sent' || log.event === 'login_otp_sent'
                             ? 'bg-blue-100 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300'
                             : log.event === 'logout'
                             ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'

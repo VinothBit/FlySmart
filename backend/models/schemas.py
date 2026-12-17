@@ -53,6 +53,8 @@ def serialize_user(doc):
             'reset_token_expires',
             'admin_otp_hash',
             'admin_otp_expires',
+            'login_otp_hash',
+            'login_otp_expires',
         },
     )
     if data and 'user_id' not in data:

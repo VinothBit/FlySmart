@@ -70,11 +70,18 @@ describe('FlySmart Frontend Components', () => {
   it('renders dedicated AdminLoginPage with password toggle and 2FA OTP option', () => {
     renderWithProviders(<AdminLoginPage />);
     expect(screen.getByText(/FlySmart Admin Command Portal/i)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Authenticate Admin Access/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Continue & Send 2FA OTP/i })).toBeInTheDocument();
 
     const pwInput = screen.getByLabelText(/Admin Password/i);
     expect(pwInput).toHaveAttribute('type', 'password');
     fireEvent.click(screen.getByRole('button', { name: /Show password/i }));
     expect(pwInput).toHaveAttribute('type', 'text');
+  });
+
+  it('defaults Email OTP 2FA to enabled on standard LoginPage', () => {
+    renderWithProviders(<LoginPage />);
+    const otpCheckbox = screen.getByRole('checkbox');
+    expect(otpCheckbox).toBeChecked();
+    expect(screen.getByRole('button', { name: /Continue & Send OTP/i })).toBeInTheDocument();
   });
 });

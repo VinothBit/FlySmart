@@ -63,6 +63,14 @@ export function AuthProvider({ children }) {
 
   const login = async (credentials) => {
     const data = await authApi.login(credentials);
+    if (data?.token && data?.user) {
+      saveSession(data.token, data.user);
+    }
+    return data;
+  };
+
+  const verifyLoginOtp = async (payload) => {
+    const data = await authApi.verifyLoginOtp(payload);
     saveSession(data.token, data.user);
     return data;
   };
@@ -107,6 +115,7 @@ export function AuthProvider({ children }) {
         isAuthenticated: Boolean(token && user),
         isAdmin: user?.role === 'admin',
         login,
+        verifyLoginOtp,
         adminLogin,
         adminVerifyOtp,
         loginWithGoogle,

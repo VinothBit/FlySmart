@@ -2,17 +2,16 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   AlertTriangle,
-  ArrowLeft,
   CheckCircle2,
   Eye,
   EyeOff,
   KeyRound,
   Lock,
   Mail,
-  RefreshCw,
   ShieldAlert,
   ShieldCheck,
 } from 'lucide-react';
+import OtpVerificationStep from '../components/OtpVerificationStep';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { authApi } from '../services/api';
@@ -49,10 +48,10 @@ export default function AdminLoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [requireOtp, setRequireOtp] = useState(false);
+  const [requireOtp, setRequireOtp] = useState(true);
 
   const [otp, setOtp] = useState('');
-  const [otpSecondsLeft, setOtpSecondsLeft] = useState(600);
+  const [otpSecondsLeft, setOtpSecondsLeft] = useState(120);
   const [devOtpHint, setDevOtpHint] = useState('');
 
   const [submitting, setSubmitting] = useState(false);
@@ -73,12 +72,6 @@ export default function AdminLoginPage() {
     }, 1000);
     return () => clearInterval(timer);
   }, [step, otpSecondsLeft]);
-
-  const formatCountdown = (totalSeconds) => {
-    const mins = Math.floor(totalSeconds / 60);
-    const secs = totalSeconds % 60;
-    return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
-  };
 
   const handleSuccessRedirect = (res) => {
     const cleared = res?.security_summary?.cleared_failed_attempts || 0;
@@ -103,7 +96,7 @@ export default function AdminLoginPage() {
       if (res?.requires_otp) {
         setStep('otp');
         setOtp('');
-        setOtpSecondsLeft((res.otp_expires_minutes || 10) * 60);
+        setOtpSecondsLeft((res.otp_expires_minutes || 2) * 60);
         setDevOtpHint(res.dev_otp || '');
         addToast(`Verification code sent to ${res.email}.`, 'success');
       } else {
@@ -149,7 +142,7 @@ export default function AdminLoginPage() {
       const res = await authApi.adminLogin({ email, password, require_otp: true });
       if (res?.requires_otp) {
         setOtp('');
-        setOtpSecondsLeft((res.otp_expires_minutes || 10) * 60);
+        setOtpSecondsLeft((res.otp_expires_minutes || 2) * 60);
         setDevOtpHint(res.dev_otp || '');
         addToast(`Fresh verification code sent to ${res.email}.`, 'success');
       }
@@ -305,7 +298,7 @@ export default function AdminLoginPage() {
                 <label className="flex cursor-pointer items-center justify-between rounded-xl border border-slate-800 bg-slate-950/70 px-3.5 py-2.5">
                   <span className="flex items-center gap-2 text-xs text-slate-300">
                     <KeyRound className="h-4 w-4 text-blue-400" />
-                    Verify with Email 2FA OTP code
+                    Verify with Email 2FA OTP (2-min code)
                   </span>
                   <input
                     type="checkbox"
@@ -320,73 +313,32 @@ export default function AdminLoginPage() {
                   disabled={submitting}
                   className="btn-primary w-full py-3 font-semibold shadow-lg shadow-blue-600/30"
                 >
-                  {submitting ? 'Verifying Admin Credentials...' : 'Authenticate Admin Access'}
+                  {submitting
+                    ? 'Verifying Admin Credentials...'
+                    : requireOtp
+                    ? 'Continue & Send 2FA OTP'
+                    : 'Authenticate Admin Access'}
                 </button>
               </form>
             ) : (
-              <form onSubmit={handleOtpSubmit} className="mt-6 space-y-4">
-                <div className="rounded-xl border border-blue-500/30 bg-blue-500/10 p-3.5 text-xs text-blue-200">
-                  A 6-digit security code was sent to <span className="font-bold">{email}</span>.
-                  Expires in <span className="font-mono font-bold">{formatCountdown(otpSecondsLeft)}</span>.
-                </div>
-
-                {devOtpHint && (
-                  <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-2 text-xs text-amber-200">
-                    Dev Mode Preview OTP: <span className="font-mono font-bold">{devOtpHint}</span>
-                  </div>
-                )}
-
-                <div>
-                  <label
-                    htmlFor="admin-otp"
-                    className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-400"
-                  >
-                    6-Digit Verification Code
-                  </label>
-                  <input
-                    id="admin-otp"
-                    type="text"
-                    inputMode="numeric"
-                    maxLength={6}
-                    value={otp}
-                    onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                    placeholder="000000"
-                    className="w-full rounded-xl border border-slate-700 bg-slate-950 py-3 text-center font-mono text-xl font-bold tracking-[0.4em] text-white placeholder-slate-600 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/30"
-                    required
-                  />
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={submitting || otp.length !== 6}
-                  className="btn-primary w-full py-3 font-semibold"
-                >
-                  {submitting ? 'Confirming OTP...' : 'Verify OTP & Enter Control Center'}
-                </button>
-
-                <div className="flex items-center justify-between pt-1 text-xs">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setStep('credentials');
-                      setSecurityAlert('');
-                      setOtp('');
-                    }}
-                    className="inline-flex items-center gap-1 text-slate-400 hover:text-white"
-                  >
-                    <ArrowLeft className="h-3.5 w-3.5" /> Back
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleResendOtp}
-                    disabled={resending}
-                    className="inline-flex items-center gap-1 font-semibold text-blue-400 hover:underline disabled:opacity-50"
-                  >
-                    <RefreshCw className={`h-3.5 w-3.5 ${resending ? 'animate-spin' : ''}`} />
-                    {resending ? 'Resending...' : 'Resend OTP'}
-                  </button>
-                </div>
-              </form>
+              <OtpVerificationStep
+                dark
+                email={email}
+                otp={otp}
+                onOtpChange={setOtp}
+                secondsLeft={otpSecondsLeft}
+                devOtpHint={devOtpHint}
+                submitting={submitting}
+                resending={resending}
+                onSubmit={handleOtpSubmit}
+                onBack={() => {
+                  setStep('credentials');
+                  setSecurityAlert('');
+                  setOtp('');
+                }}
+                onResend={handleResendOtp}
+                submitLabel="Verify OTP & Enter Control Center"
+              />
             )}
 
             <div className="mt-6 border-t border-slate-800 pt-4 text-center text-xs text-slate-400">

@@ -676,7 +676,27 @@ def test_advanced_admin_login_role_gate_2fa_and_lockout(client, auth_headers, ad
     assert step1.status_code == 200
     s1_data = step1.get_json()
     assert s1_data['requires_otp'] is True
+    assert s1_data['otp_expires_minutes'] == 2
     assert s1_data['dev_otp']
+
+    # Normal login with require_otp=True also issues 2-minute OTP and verifies via /api/auth/verify-otp
+    norm1 = client.post(
+        '/api/auth/login',
+        json={'email': 'traveler@example.com', 'password': 'Password123!', 'require_otp': True},
+    )
+    assert norm1.status_code == 200
+    n1_data = norm1.get_json()
+    assert n1_data['requires_otp'] is True
+    assert n1_data['otp_expires_minutes'] == 2
+    assert n1_data['dev_otp']
+
+    norm2 = client.post(
+        '/api/auth/verify-otp',
+        json={'email': 'traveler@example.com', 'otp': n1_data['dev_otp']},
+    )
+    assert norm2.status_code == 200
+    assert norm2.get_json()['token']
+    assert 'login_otp_hash' not in norm2.get_json()['user']
 
     # Step 2 verify OTP completes login and returns JWT + security_summary
     step2 = client.post(

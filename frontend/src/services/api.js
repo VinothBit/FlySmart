@@ -36,6 +36,7 @@ api.interceptors.response.use(
 export const authApi = {
   register: (payload) => api.post('/auth/register', payload).then((r) => r.data),
   login: (payload) => api.post('/auth/login', payload).then((r) => r.data),
+  verifyLoginOtp: (payload) => api.post('/auth/verify-otp', payload).then((r) => r.data),
   adminLogin: (payload) => api.post('/auth/admin/login', payload).then((r) => r.data),
   adminVerifyOtp: (payload) => api.post('/auth/admin/verify-otp', payload).then((r) => r.data),
   updateAdminSecurity: (payload) => api.put('/auth/admin/security', payload).then((r) => r.data),
