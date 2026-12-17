@@ -11,7 +11,7 @@ from models.schemas import log_api_error
 logger = logging.getLogger(__name__)
 
 
-def _build_html_body(message, subject='', cta_url=None, cta_label=None):
+def _build_html_body(message, subject='', cta_url=None, cta_label=None, include_dashboard_cta=True):
     app_url = 'https://flysmart-web.onrender.com/dashboard'
     if Config.CORS_ORIGINS:
         for origin in Config.CORS_ORIGINS:
@@ -23,6 +23,12 @@ def _build_html_body(message, subject='', cta_url=None, cta_label=None):
         if cta_url
         else ''
     )
+    dashboard_btn = (
+        f'<a href="{app_url}" style="display:inline-block;background:#2563eb;color:#ffffff;text-decoration:none;font-size:14px;font-weight:600;padding:11px 20px;border-radius:8px;">Open Price Alert Dashboard</a>'
+        if include_dashboard_cta
+        else ''
+    )
+    buttons_html = f'<div>{airline_btn}{dashboard_btn}</div>' if (airline_btn or dashboard_btn) else ''
     return f"""
         <div style="background:#f8fafc;padding:24px 12px;font-family:Inter,Segoe UI,Arial,sans-serif;">
           <div style="max-width:560px;margin:auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:14px;overflow:hidden;">
@@ -34,11 +40,9 @@ def _build_html_body(message, subject='', cta_url=None, cta_label=None):
               <div style="background:#eff6ff;border-left:4px solid #2563eb;border-radius:8px;padding:14px 16px;margin-bottom:20px;">
                 <p style="margin:0;font-size:15px;color:#0f172a;line-height:1.6;font-weight:500;">{message}</p>
               </div>
-              <div>
-                {airline_btn}<a href="{app_url}" style="display:inline-block;background:#2563eb;color:#ffffff;text-decoration:none;font-size:14px;font-weight:600;padding:11px 20px;border-radius:8px;">Open Price Alert Dashboard</a>
-              </div>
+              {buttons_html}
               <hr style="border:none;border-top:1px solid #e2e8f0;margin:22px 0 14px;" />
-              <p style="margin:0;font-size:12px;color:#64748b;line-height:1.5;">You are receiving this automated notification from FlySmart.</p>
+              <p style="margin:0;font-size:12px;color:#64748b;line-height:1.5;">You are receiving this automated security/account notification from FlySmart.</p>
             </div>
           </div>
         </div>
@@ -107,17 +111,25 @@ def _send_via_webhook(to_email, subject, message, html_body):
     if Config.EMAIL_WEBHOOK_SECRET:
         payload['secret'] = Config.EMAIL_WEBHOOK_SECRET
     resp = requests.post(Config.EMAIL_WEBHOOK_URL, json=payload, timeout=15)
-    if resp.status_code >= 400:
-        raise RuntimeError(f'Email webhook {resp.status_code}: {resp.text[:250]}')
+    body_text = resp.text.strip() if isinstance(getattr(resp, 'text', None), str) else ''
+    lower_body = body_text.lower()
+    if resp.status_code >= 400 or lower_body.startswith('<!doctype') or lower_body.startswith('<html') or lower_body.startswith('error') or '"ok":false' in lower_body.replace(' ', ''):
+        raise RuntimeError(f'Email webhook {resp.status_code}: {body_text[:250]}')
     return {'sent': True, 'status': 'delivered', 'channel': 'email'}
 
 
-def send_email_notification(to_email, subject, message, cta_url=None, cta_label=None):
+def send_email_notification(to_email, subject, message, cta_url=None, cta_label=None, include_dashboard_cta=True):
     if not to_email:
         return {'sent': False, 'status': 'skipped', 'channel': 'email'}
 
     plain_message = f"{message}\n\n{cta_label or 'Visit Airline Website'}: {cta_url}" if cta_url else message
-    html_body = _build_html_body(message, subject=subject, cta_url=cta_url, cta_label=cta_label)
+    html_body = _build_html_body(
+        message,
+        subject=subject,
+        cta_url=cta_url,
+        cta_label=cta_label,
+        include_dashboard_cta=include_dashboard_cta,
+    )
 
     # Prefer HTTPS Port 443 email providers when configured (Render free tier blocks SMTP ports 25/465/587)
     https_providers = [

@@ -499,7 +499,7 @@ def _issue_email_otp(db, user, now, hash_field, expires_field, event_type, subje
         },
     )
     _record_auth_event(db, user, event_type, now=now)
-    send_email_notification(
+    email_res = send_email_notification(
         to_email=user['email'],
         subject=subject,
         message=(
@@ -507,7 +507,12 @@ def _issue_email_otp(db, user, now, hash_field, expires_field, event_type, subje
             f"This code expires in {OTP_EXPIRES_MINUTES} minutes. "
             "If you did not attempt this sign-in, change your password immediately."
         ),
+        include_dashboard_cta=False,
     )
+    if Config.FLASK_ENV == 'production' and not email_res.get('sent'):
+        return jsonify({
+            'error': 'Could not send OTP verification email. Please check email webhook settings or try again.',
+        }), 503
     payload = {
         'requires_otp': True,
         'email': user['email'],

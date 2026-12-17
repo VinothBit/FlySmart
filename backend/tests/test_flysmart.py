@@ -750,3 +750,23 @@ def test_advanced_admin_login_role_gate_2fa_and_lockout(client, auth_headers, ad
     assert blocked_even_valid.status_code == 423
 
 
+def test_webhook_rejects_html_error_body_and_production_otp_checks_delivery(client, admin_headers, monkeypatch):
+    monkeypatch.setattr(Config, 'FLASK_ENV', 'production')
+    monkeypatch.setattr(Config, 'EMAIL_WEBHOOK_URL', 'https://script.google.com/macros/s/test/exec')
+
+    html_err = MagicMock()
+    html_err.status_code = 200
+    html_err.text = '<!doctype html><html><body>Script error</body></html>'
+    with patch('notifications.email_service.requests.post', return_value=html_err):
+        failed = send_email_notification('admin@example.com', 'OTP Code', 'Code: 123456', include_dashboard_cta=False)
+        assert failed['sent'] is False
+        assert failed['status'] == 'failed'
+
+        otp_fail = client.post(
+            '/api/auth/login',
+            json={'email': 'admin@example.com', 'password': 'AdminPass123!'},
+        )
+        assert otp_fail.status_code == 503
+
+
+
