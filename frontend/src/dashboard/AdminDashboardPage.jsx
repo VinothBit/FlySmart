@@ -4,18 +4,22 @@ import {
   AlertOctagon,
   Bell,
   Clock,
+  KeyRound,
   LogIn,
   LogOut,
   ShieldCheck,
   UserCheck,
   Users,
 } from 'lucide-react';
-import { adminApi } from '../services/api';
+import { adminApi, authApi } from '../services/api';
+import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { formatCurrency, formatDateTime } from '../utils/formatters';
 
 export default function AdminDashboardPage() {
+  const { user, updateUserState } = useAuth();
   const { addToast } = useToast();
+  const [toggling2FA, setToggling2FA] = useState(false);
   const [tab, setTab] = useState('users'); // users | activity | auth_logs | alerts | notifications | errors
   const [stats, setStats] = useState(null);
   const [users, setUsers] = useState([]);
@@ -67,9 +71,25 @@ export default function AdminDashboardPage() {
     }
   };
 
+  const toggleTwoFactor = async () => {
+    const nextVal = !user?.admin_two_factor_enabled;
+    setToggling2FA(true);
+    try {
+      const res = await authApi.updateAdminSecurity({ two_factor_enabled: nextVal });
+      if (res?.user) {
+        updateUserState(res.user);
+      }
+      addToast(res.message || 'Admin 2FA setting updated.', 'success');
+    } catch (err) {
+      addToast(err.response?.data?.error || 'Could not update 2FA setting.', 'error');
+    } finally {
+      setToggling2FA(false);
+    }
+  };
+
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-blue-600">
             <ShieldCheck className="h-4 w-4" /> Admin Operations
@@ -78,9 +98,24 @@ export default function AdminDashboardPage() {
             Platform Control Center
           </h1>
         </div>
-        <button type="button" onClick={loadAdminData} className="btn-secondary">
-          Refresh Stats
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={toggleTwoFactor}
+            disabled={toggling2FA}
+            className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold transition-colors ${
+              user?.admin_two_factor_enabled
+                ? 'border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-100 dark:border-navy-700 dark:bg-navy-800 dark:text-slate-300'
+            }`}
+          >
+            <KeyRound className="h-3.5 w-3.5" />
+            Admin 2FA OTP: {user?.admin_two_factor_enabled ? 'ON' : 'OFF'}
+          </button>
+          <button type="button" onClick={loadAdminData} className="btn-secondary">
+            Refresh Stats
+          </button>
+        </div>
       </div>
 
       {/* KPI Cards */}
@@ -340,7 +375,13 @@ export default function AdminDashboardPage() {
                     <td className="py-3 px-3">
                       <span
                         className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-bold uppercase ${
-                          log.event === 'logout'
+                          log.event.includes('failed') ||
+                          log.event.includes('denied') ||
+                          log.event.includes('lockout')
+                            ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300'
+                            : log.event === 'admin_otp_sent'
+                            ? 'bg-blue-100 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300'
+                            : log.event === 'logout'
                             ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
                             : log.event === 'register'
                             ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300'
@@ -350,6 +391,9 @@ export default function AdminDashboardPage() {
                         <Clock className="h-3 w-3" />
                         {log.event}
                       </span>
+                      {log.details && (
+                        <p className="mt-1 text-[11px] text-rose-600 dark:text-rose-400">{log.details}</p>
+                      )}
                     </td>
                     <td className="py-3 px-3">
                       <p className="font-semibold text-slate-900 dark:text-white">{log.name || '—'}</p>

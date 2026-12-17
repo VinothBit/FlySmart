@@ -651,3 +651,65 @@ def test_serialize_doc_marks_utc_timestamps_with_z():
     assert serialized['updated_at'] == '2026-12-14T12:29:10Z'
     assert utc_iso(naive_utc) == '2026-12-14T12:29:10Z'
 
+
+def test_advanced_admin_login_role_gate_2fa_and_lockout(client, auth_headers, admin_headers):
+    db = get_db()
+
+    # Non-admin traveler is rejected with 403 and logged as admin_login_denied
+    denied = client.post(
+        '/api/auth/admin/login',
+        json={'email': 'traveler@example.com', 'password': 'Password123!'},
+    )
+    assert denied.status_code == 403
+    assert db.auth_logs.find_one({'email': 'traveler@example.com', 'event': 'admin_login_denied'}) is not None
+
+    # Enable mandatory 2FA OTP via authenticated admin security endpoint
+    sec = client.put('/api/auth/admin/security', headers=admin_headers, json={'two_factor_enabled': True})
+    assert sec.status_code == 200
+    assert sec.get_json()['user']['admin_two_factor_enabled'] is True
+
+    # Step 1 admin login triggers OTP challenge without exposing hash
+    step1 = client.post(
+        '/api/auth/admin/login',
+        json={'email': 'admin@example.com', 'password': 'AdminPass123!'},
+    )
+    assert step1.status_code == 200
+    s1_data = step1.get_json()
+    assert s1_data['requires_otp'] is True
+    assert s1_data['dev_otp']
+
+    # Step 2 verify OTP completes login and returns JWT + security_summary
+    step2 = client.post(
+        '/api/auth/admin/verify-otp',
+        json={'email': 'admin@example.com', 'otp': s1_data['dev_otp']},
+    )
+    assert step2.status_code == 200
+    s2_data = step2.get_json()
+    assert s2_data['token']
+    assert 'admin_otp_hash' not in s2_data['user']
+    assert s2_data['security_summary']['two_factor_enabled'] is True
+
+    # Brute-force lockout after 5 wrong admin password attempts
+    for i in range(4):
+        bad = client.post(
+            '/api/auth/admin/login',
+            json={'email': 'admin@example.com', 'password': 'WrongPassword!'},
+        )
+        assert bad.status_code == 401
+        assert bad.get_json()['attempts_remaining'] == 4 - i
+
+    locked = client.post(
+        '/api/auth/admin/login',
+        json={'email': 'admin@example.com', 'password': 'WrongPassword!'},
+    )
+    assert locked.status_code == 423
+    assert locked.get_json()['attempts_remaining'] == 0
+
+    # Even the right password is blocked while locked
+    blocked_even_valid = client.post(
+        '/api/auth/admin/login',
+        json={'email': 'admin@example.com', 'password': 'AdminPass123!'},
+    )
+    assert blocked_even_valid.status_code == 423
+
+

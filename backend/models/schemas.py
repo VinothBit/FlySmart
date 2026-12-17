@@ -45,7 +45,16 @@ def serialize_doc(doc, exclude_fields=None):
 
 
 def serialize_user(doc):
-    data = serialize_doc(doc, exclude_fields={'password_hash', 'reset_token_hash', 'reset_token_expires'})
+    data = serialize_doc(
+        doc,
+        exclude_fields={
+            'password_hash',
+            'reset_token_hash',
+            'reset_token_expires',
+            'admin_otp_hash',
+            'admin_otp_expires',
+        },
+    )
     if data and 'user_id' not in data:
         data['user_id'] = data.get('id')
     return data

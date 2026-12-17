@@ -6,6 +6,7 @@ import { ToastProvider } from '../context/ToastContext';
 import { AuthProvider } from '../context/AuthContext';
 import LandingPage from '../pages/LandingPage';
 import LoginPage from '../pages/LoginPage';
+import AdminLoginPage from '../pages/AdminLoginPage';
 import RegisterPage from '../pages/RegisterPage';
 import QuickPriceAlertForm from '../components/QuickPriceAlertForm';
 import PriceAlertModal from '../components/PriceAlertModal';
@@ -64,5 +65,16 @@ describe('FlySmart Frontend Components', () => {
       formatDateTime('2026-12-14T12:29:10.688000Z')
     );
     expect(formatTime('2026-12-21T21:30:00')).toBe('21:30');
+  });
+
+  it('renders dedicated AdminLoginPage with password toggle and 2FA OTP option', () => {
+    renderWithProviders(<AdminLoginPage />);
+    expect(screen.getByText(/FlySmart Admin Command Portal/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Authenticate Admin Access/i })).toBeInTheDocument();
+
+    const pwInput = screen.getByLabelText(/Admin Password/i);
+    expect(pwInput).toHaveAttribute('type', 'password');
+    fireEvent.click(screen.getByRole('button', { name: /Show password/i }));
+    expect(pwInput).toHaveAttribute('type', 'text');
   });
 });

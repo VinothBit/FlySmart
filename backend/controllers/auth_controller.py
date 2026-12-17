@@ -1,6 +1,6 @@
 import hashlib
 import secrets
-from datetime import timedelta
+from datetime import timedelta, timezone
 import requests
 from bson import ObjectId
 from flask import g, jsonify, request
@@ -13,18 +13,31 @@ from models.schemas import (
     get_client_ip,
     log_user_activity,
     serialize_user,
+    utc_iso,
     utc_now,
 )
 from notifications.email_service import send_email_notification
 from services.password_service import hash_password, verify_password
 
+ADMIN_MAX_FAILED_ATTEMPTS = 5
+ADMIN_LOCKOUT_MINUTES = 15
+ADMIN_OTP_EXPIRES_MINUTES = 10
 
-def _record_auth_event(db, user, event_type, now=None):
-    """Persist login/register/logout audit record and update user session fields."""
+
+def _ensure_utc(dt):
+    if not dt:
+        return None
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)
+
+
+def _record_auth_event(db, user, event_type, now=None, details=None):
+    """Persist login/register/logout/security audit record and update user session fields."""
     ts = now or utc_now()
     ip_addr = get_client_ip(request)
     user_agent = (request.headers.get('User-Agent') or '')[:160]
-    db.auth_logs.insert_one({
+    log_doc = {
         'user_id': str(user['_id']),
         'name': user.get('name', ''),
         'email': user.get('email', ''),
@@ -33,25 +46,39 @@ def _record_auth_event(db, user, event_type, now=None):
         'ip_address': ip_addr,
         'user_agent': user_agent,
         'created_at': ts,
-    })
+    }
+    if details:
+        log_doc['details'] = details
+    db.auth_logs.insert_one(log_doc)
 
     if event_type == 'logout':
         db.users.update_one(
             {'_id': user['_id']},
             {'$set': {'last_logout_at': ts, 'is_online': False, 'updated_at': ts}},
         )
-    else:
+    elif event_type in ('register', 'login', 'admin_login'):
         db.users.update_one(
             {'_id': user['_id']},
             {
-                '$set': {'last_login_at': ts, 'is_online': True, 'updated_at': ts},
+                '$set': {
+                    'last_login_at': ts,
+                    'last_login_ip': ip_addr,
+                    'is_online': True,
+                    'failed_admin_attempts': 0,
+                    'admin_locked_until': None,
+                    'updated_at': ts,
+                },
                 '$inc': {'login_count': 1},
             },
         )
+    else:
+        # Security audit event only (failed/denied/lockout/otp)
+        return
 
     labels = {
         'register': 'Created FlySmart account',
         'login': 'Signed in to FlySmart',
+        'admin_login': 'Signed in to Admin Command Portal',
         'logout': 'Signed out of FlySmart',
     }
     log_user_activity(
@@ -312,14 +339,10 @@ def reset_password():
     if not user:
         return jsonify({'error': 'Invalid or expired reset token.'}), 400
 
-    expires = user.get('reset_token_expires')
+    expires = _ensure_utc(user.get('reset_token_expires'))
     now = utc_now()
-    if expires:
-        if expires.tzinfo is None:
-            from datetime import timezone
-            expires = expires.replace(tzinfo=timezone.utc)
-        if expires < now:
-            return jsonify({'error': 'Reset token has expired.'}), 400
+    if expires and expires < now:
+        return jsonify({'error': 'Reset token has expired.'}), 400
 
     new_hash = hash_password(new_password)
     db.users.update_one(
@@ -371,3 +394,187 @@ def update_profile():
     )
     updated = db.users.find_one({'_id': ObjectId(g.current_user_id)})
     return jsonify({'message': 'Profile updated.', 'user': serialize_user(updated)}), 200
+
+
+def _check_admin_lockout(user, now):
+    locked_until = _ensure_utc(user.get('admin_locked_until'))
+    if locked_until and locked_until > now:
+        mins_left = max(1, int((locked_until - now).total_seconds() // 60) + 1)
+        return jsonify({
+            'error': f'Too many failed attempts. Admin access is locked for {mins_left} more minute(s).',
+            'locked_until': utc_iso(locked_until),
+            'attempts_remaining': 0,
+        }), 423
+    return None
+
+
+def _record_admin_failure(db, user, event_type, now, reason):
+    failed = int(user.get('failed_admin_attempts') or 0) + 1
+    updates = {'failed_admin_attempts': failed, 'updated_at': now}
+    if failed >= ADMIN_MAX_FAILED_ATTEMPTS:
+        locked_until = now + timedelta(minutes=ADMIN_LOCKOUT_MINUTES)
+        updates['admin_locked_until'] = locked_until
+        db.users.update_one({'_id': user['_id']}, {'$set': updates})
+        _record_auth_event(db, user, 'admin_lockout', now=now, details=reason)
+        return jsonify({
+            'error': f'Too many failed attempts. Admin portal locked for {ADMIN_LOCKOUT_MINUTES} minutes.',
+            'locked_until': utc_iso(locked_until),
+            'attempts_remaining': 0,
+        }), 423
+
+    db.users.update_one({'_id': user['_id']}, {'$set': updates})
+    _record_auth_event(db, user, event_type, now=now, details=reason)
+    remaining = ADMIN_MAX_FAILED_ATTEMPTS - failed
+    return jsonify({
+        'error': f'{reason} {remaining} attempt(s) remaining before {ADMIN_LOCKOUT_MINUTES}-minute lockout.',
+        'attempts_remaining': remaining,
+    }), 401
+
+
+def _complete_admin_login(db, user, now):
+    prev_login_at = _ensure_utc(user.get('last_login_at'))
+    prev_failed = int(user.get('failed_admin_attempts') or 0)
+    db.users.update_one(
+        {'_id': user['_id']},
+        {'$unset': {'admin_otp_hash': '', 'admin_otp_expires': ''}},
+    )
+    _record_auth_event(db, user, 'admin_login', now=now)
+    updated_user = db.users.find_one({'_id': user['_id']}) or user
+    token = create_access_token(user['_id'], role='admin')
+    return jsonify({
+        'message': 'Admin authentication verified.',
+        'token': token,
+        'user': serialize_user(updated_user),
+        'security_summary': {
+            'previous_login_at': utc_iso(prev_login_at) if prev_login_at else None,
+            'cleared_failed_attempts': prev_failed,
+            'ip_address': get_client_ip(request),
+            'two_factor_enabled': bool(updated_user.get('admin_two_factor_enabled', False)),
+        },
+    }), 200
+
+
+def admin_login():
+    data = request.get_json(silent=True) or {}
+    email = (data.get('email') or '').strip().lower()
+    password = data.get('password') or ''
+    require_otp = bool(data.get('require_otp', False))
+
+    if not validate_email(email) or not password:
+        return jsonify({'error': 'Administrator email and password are required.'}), 400
+
+    db = get_db()
+    now = utc_now()
+    user = db.users.find_one({'email': email})
+    if not user:
+        return jsonify({'error': 'Invalid administrator credentials.'}), 401
+
+    if user.get('role') != 'admin':
+        _record_auth_event(db, user, 'admin_login_denied', now=now, details='Non-admin attempted admin portal')
+        return jsonify({'error': 'Access denied: administrator privileges are required for this portal.'}), 403
+
+    if user.get('is_active') is False:
+        return jsonify({'error': 'Administrator account is suspended.'}), 403
+
+    locked_resp = _check_admin_lockout(user, now)
+    if locked_resp:
+        return locked_resp
+
+    stored_hash = user.get('password_hash', '')
+    if not stored_hash or not verify_password(password, stored_hash):
+        return _record_admin_failure(db, user, 'admin_login_failed', now, 'Invalid administrator credentials.')
+
+    if bool(user.get('admin_two_factor_enabled')) or require_otp:
+        otp_code = f'{secrets.randbelow(1000000):06d}'
+        otp_hash = hashlib.sha256(otp_code.encode('utf-8')).hexdigest()
+        expires_at = now + timedelta(minutes=ADMIN_OTP_EXPIRES_MINUTES)
+        db.users.update_one(
+            {'_id': user['_id']},
+            {
+                '$set': {
+                    'admin_otp_hash': otp_hash,
+                    'admin_otp_expires': expires_at,
+                    'failed_admin_attempts': 0,
+                    'admin_locked_until': None,
+                    'updated_at': now,
+                }
+            },
+        )
+        _record_auth_event(db, user, 'admin_otp_sent', now=now)
+        send_email_notification(
+            to_email=user['email'],
+            subject='FlySmart Admin Portal — Verification Code (2FA)',
+            message=(
+                f"Your FlySmart Admin Portal 6-digit verification code is: {otp_code}. "
+                f"This code expires in {ADMIN_OTP_EXPIRES_MINUTES} minutes. "
+                "If you did not attempt this sign-in, change your password immediately."
+            ),
+        )
+        payload = {
+            'requires_otp': True,
+            'email': user['email'],
+            'otp_expires_minutes': ADMIN_OTP_EXPIRES_MINUTES,
+            'message': f'Verification code sent to {user["email"]}.',
+        }
+        if Config.FLASK_ENV != 'production':
+            payload['dev_otp'] = otp_code
+        return jsonify(payload), 200
+
+    return _complete_admin_login(db, user, now)
+
+
+def admin_verify_otp():
+    data = request.get_json(silent=True) or {}
+    email = (data.get('email') or '').strip().lower()
+    otp = (data.get('otp') or '').strip()
+
+    if not validate_email(email) or len(otp) != 6 or not otp.isdigit():
+        return jsonify({'error': 'Valid email and 6-digit verification code are required.'}), 400
+
+    db = get_db()
+    now = utc_now()
+    user = db.users.find_one({'email': email})
+    if not user or user.get('role') != 'admin':
+        return jsonify({'error': 'Invalid verification request.'}), 401
+
+    if user.get('is_active') is False:
+        return jsonify({'error': 'Administrator account is suspended.'}), 403
+
+    locked_resp = _check_admin_lockout(user, now)
+    if locked_resp:
+        return locked_resp
+
+    otp_hash = user.get('admin_otp_hash')
+    expires = _ensure_utc(user.get('admin_otp_expires'))
+    if not otp_hash or not expires or expires < now:
+        return jsonify({'error': 'Verification code expired or missing. Please request a new code.'}), 401
+
+    if hashlib.sha256(otp.encode('utf-8')).hexdigest() != otp_hash:
+        return _record_admin_failure(db, user, 'admin_otp_failed', now, 'Invalid 2FA verification code.')
+
+    return _complete_admin_login(db, user, now)
+
+
+def update_admin_security():
+    data = request.get_json(silent=True) or {}
+    two_factor = bool(data.get('two_factor_enabled', False))
+    db = get_db()
+    now = utc_now()
+    db.users.update_one(
+        {'_id': ObjectId(g.current_user_id)},
+        {'$set': {'admin_two_factor_enabled': two_factor, 'updated_at': now}},
+    )
+    updated = db.users.find_one({'_id': ObjectId(g.current_user_id)})
+    log_user_activity(
+        db=db,
+        user=updated,
+        action='update_admin_security',
+        description=f"{'Enabled' if two_factor else 'Disabled'} Admin 2FA Email OTP protection",
+        ip_address=get_client_ip(request),
+        now=now,
+    )
+    updated = db.users.find_one({'_id': ObjectId(g.current_user_id)})
+    return jsonify({
+        'message': f"Admin 2FA Email OTP {'enabled' if two_factor else 'disabled'}.",
+        'user': serialize_user(updated),
+    }), 200

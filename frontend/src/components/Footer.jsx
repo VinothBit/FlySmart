@@ -45,6 +45,7 @@ export default function Footer() {
             <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-400">Account & Support</h4>
             <ul className="mt-3 space-y-2 text-sm text-slate-600 dark:text-slate-300">
               <li><Link to="/login" className="hover:text-blue-600">Sign In</Link></li>
+              <li><Link to="/admin/login" className="hover:text-blue-600">Admin Portal</Link></li>
               <li><Link to="/register" className="hover:text-blue-600">Create Account</Link></li>
               <li><Link to="/forgot-password" className="hover:text-blue-600">Forgot Password</Link></li>
               <li className="text-xs text-slate-400 pt-1">24/7 Automated Price Monitoring</li>
