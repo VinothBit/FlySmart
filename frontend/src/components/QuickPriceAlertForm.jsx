@@ -61,12 +61,18 @@ export default function QuickPriceAlertForm({ onCreated }) {
         currency: 'INR',
         notification_enabled: true,
       });
-      addToast(
-        res.notification_sent
-          ? res.notification_message || 'Target price reached! Notification sent.'
-          : 'Price alert created! Live fare fetched and monitoring enabled.',
-        'success'
-      );
+      if (res.notification_sent) {
+        addToast(res.notification_message || 'Target price reached! Notification sent.', 'success');
+      } else if (res.alert?.current_price !== null && res.alert?.current_price !== undefined) {
+        addToast('Price alert created! Live fare fetched and monitoring enabled.', 'success');
+      } else {
+        addToast(
+          res.price_fetch_error
+            ? `Alert saved — retrying live price check (${res.price_fetch_error}).`
+            : 'Alert saved — retrying live price check...',
+          'info'
+        );
+      }
       if (onCreated) {
         onCreated(res.alert);
       } else {

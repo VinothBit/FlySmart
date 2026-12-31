@@ -112,8 +112,8 @@ export default function DashboardPage() {
         `Checked fare: ${formatCurrency(res.observed_price, alert.currency)}`,
         res.notification_sent ? 'success' : 'info'
       );
-    } catch {
-      addToast('Price check failed.', 'error');
+    } catch (err) {
+      addToast(err.response?.data?.error || 'Live fare check failed. Please try again.', 'error');
     } finally {
       setCheckingId(null);
     }
@@ -243,7 +243,14 @@ export default function DashboardPage() {
         <h2 className="mb-3 font-display text-lg font-bold text-navy-900 dark:text-white">
           Set a New Price Alert
         </h2>
-        <QuickPriceAlertForm onCreated={() => loadDashboard()} />
+        <QuickPriceAlertForm
+          onCreated={async (createdAlert) => {
+            await loadDashboard();
+            if (createdAlert?.id && (createdAlert.current_price === null || createdAlert.current_price === undefined)) {
+              handleCheckNow(createdAlert);
+            }
+          }}
+        />
       </div>
 
       {/* Alerts & Price History Chart */}
@@ -327,7 +334,7 @@ export default function DashboardPage() {
                       <span className="text-[11px] text-slate-400">
                         {alert.last_checked_at
                           ? `Checked ${formatDateTime(alert.last_checked_at)}`
-                          : 'Pending first check'}
+                          : 'Pending first check — tap Check Live Price'}
                       </span>
 
                       <div className="flex items-center gap-1.5">

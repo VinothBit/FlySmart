@@ -769,4 +769,23 @@ def test_webhook_rejects_html_error_body_and_production_otp_checks_delivery(clie
         assert otp_fail.status_code == 503
 
 
+def test_create_alert_exposes_price_fetch_error_when_provider_fails(client, auth_headers):
+    with patch('controllers.alert_controller.fetch_flight_offers', side_effect=RuntimeError('Google Flights response missing ds:1 fare payload')):
+        res = client.post(
+            '/api/alerts',
+            headers=auth_headers,
+            json={
+                'origin': 'HYD',
+                'destination': 'DEL',
+                'departure_date': '2027-01-15',
+                'target_price': 9000,
+            },
+        )
+        assert res.status_code == 201
+        data = res.get_json()
+        assert data['alert']['current_price'] is None
+        assert 'missing ds:1' in data['price_fetch_error']
+
+
+
 

@@ -44,6 +44,7 @@ def create_alert():
         'offers_count': 0,
     }
 
+    price_fetch_error = None
     if curr_val is None:
         try:
             search_res = fetch_flight_offers(
@@ -58,8 +59,11 @@ def create_alert():
                 curr_val = extracted['price']
                 currency = extracted['currency']
                 meta = extracted['meta']
-        except Exception:
+            else:
+                price_fetch_error = 'No live flight offers found for this route and date.'
+        except Exception as exc:
             curr_val = None
+            price_fetch_error = str(exc)
 
     alert_doc = {
         'user_id': g.current_user_id,
@@ -120,6 +124,7 @@ def create_alert():
         'alert': serialize_doc(alert_doc),
         'notification_sent': notification_sent,
         'notification_message': notification_message,
+        'price_fetch_error': price_fetch_error,
     }), 201
 
 

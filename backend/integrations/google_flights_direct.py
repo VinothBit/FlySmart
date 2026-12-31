@@ -15,6 +15,10 @@ logger = logging.getLogger(__name__)
 _DIRECT_CACHE = {}
 _CACHE_TTL_SECONDS = 300
 _DS1_RE = re.compile(r'<script[^>]*class=["\']?ds:1["\']?[^>]*>(.*?)</script>', re.S)
+_DS1_CALLBACK_RE = re.compile(
+    r"AF_initDataCallback\(\{[^}]*key:\s*['\"]ds:1['\"][^}]*data:(\[.*?)(?:,\s*sideChannel:|}\s*\);)",
+    re.S,
+)
 
 
 def _format_simple_dt(date_tuple, time_pair):
@@ -92,32 +96,57 @@ class GoogleFlightsDirectClient:
             ),
             'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
             'Accept-Language': 'en-US,en;q=0.9',
+            'Referer': 'https://www.google.com/travel/flights',
             'Cookie': 'CONSENT=YES+cb; SOCS=CAESHAgBEhJnd3NfMjAyMzA4MTAtMF9SQzIaAmVuIAEaBgiA_LyaBg',
         }
-        params = {'tfs': tfs, 'hl': 'en', 'curr': currency}
+        base_params = {'tfs': tfs, 'hl': 'en', 'curr': currency}
         if currency == 'INR':
-            params['gl'] = 'in'
+            base_params['gl'] = 'in'
 
         payload = None
         last_exc = None
-        for attempt in range(2):
+        session = None
+
+        for attempt in range(3):
             try:
-                resp = requests.get(self.url, params=params, headers=headers, timeout=20)
+                req_params = dict(base_params)
+                if attempt == 0:
+                    resp = requests.get(self.url, params=req_params, headers=headers, timeout=20)
+                else:
+                    if session is None:
+                        session = requests.Session()
+                        session.headers.update(headers)
+                    if attempt == 1:
+                        # Warm up session cookies before requesting encoded tfs route
+                        session.get(
+                            self.url,
+                            params={'hl': 'en', 'curr': currency, **({'gl': 'in'} if currency == 'INR' else {})},
+                            timeout=12,
+                        )
+                    elif attempt == 2:
+                        req_params.pop('gl', None)
+                    resp = session.get(self.url, params=req_params, timeout=20)
                 if resp.status_code >= 400:
                     raise RuntimeError(f'Google Flights HTTP {resp.status_code}')
                 match = _DS1_RE.search(resp.text)
-                if not match:
-                    raise RuntimeError('Google Flights response missing ds:1 fare payload')
-                raw_js = match.group(1)
-                data_str = raw_js.split('data:', 1)[1].rsplit(',', 1)[0]
-                if data_str.endswith('errorHasStatus: true'):
-                    raise RuntimeError('No flights found for this route/date')
-                payload = json.loads(data_str)
-                break
+                if match:
+                    raw_js = match.group(1)
+                    data_str = raw_js.split('data:', 1)[1].rsplit(',', 1)[0]
+                    if data_str.endswith('errorHasStatus: true'):
+                        raise RuntimeError('No flights found for this route/date')
+                    payload = json.loads(data_str)
+                    break
+
+                cb_match = _DS1_CALLBACK_RE.search(resp.text)
+                if cb_match:
+                    payload = json.loads(cb_match.group(1).strip())
+                    break
+
+                raise RuntimeError('Google Flights response missing ds:1 fare payload')
             except Exception as exc:
                 last_exc = exc
-                if attempt == 0:
-                    time.sleep(0.6)
+                if attempt < 2:
+                    time.sleep(0.7)
                     continue
 
         if payload is None and last_exc is not None:
